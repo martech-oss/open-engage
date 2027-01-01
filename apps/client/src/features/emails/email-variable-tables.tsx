@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/app-ui";
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import { type DataTableColumn, DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,7 +123,7 @@ export function VariableTable({
             <Pencil data-icon="inline-start" />
             編集
           </Button>
-          <ArchiveConfirm label={variable.name} onConfirm={() => void archive(variable)} />
+          <AdminArchiveConfirm label={variable.name} onConfirm={() => void archive(variable)} />
         </div>
       ),
       headClassName: "text-right",

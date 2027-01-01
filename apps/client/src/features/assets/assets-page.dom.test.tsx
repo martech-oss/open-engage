@@ -178,13 +178,8 @@ describe("AssetsPage role actions", () => {
       role: "marketer" as const,
       capabilities: capabilities(true, false),
       upload: true,
-      visible: [
-        "Brand guideをダウンロード",
-        "Brand guideを編集",
-        "Brand guideを差し替え",
-        "Brand guideをアーカイブ",
-      ],
-      hidden: ["Brand guideを削除"],
+      visible: ["Brand guideをダウンロード", "Brand guideを編集", "Brand guideを差し替え"],
+      hidden: ["Brand guideをアーカイブ", "Brand guideを削除"],
     },
     {
       role: "admin" as const,

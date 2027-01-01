@@ -2,8 +2,6 @@ import { createExecutionContext, createScheduledController } from "cloudflare:te
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MaintenanceRepository } from "@openengage/database/testing";
-
 import { runDailyMaintenance } from "../src/platform/maintenance-worker";
 import { scheduled } from "../src/runtime/dispatch";
 import { seedWorkspaceClient } from "./factory";
@@ -80,12 +78,6 @@ describe("public form atomic idempotency", () => {
   });
 
   it("catches daily maintenance retaining processed public-form work beyond seven days", async () => {
-    // Keep the outbox purge real while isolating unrelated daily jobs. The
-    // existing metrics rollup is outside this regression's behavior.
-    vi.spyOn(MaintenanceRepository.prototype, "findEventsToArchive").mockResolvedValue([]);
-    vi.spyOn(MaintenanceRepository.prototype, "rollupDailyMetrics").mockResolvedValue();
-    vi.spyOn(MaintenanceRepository.prototype, "purgeExpiredIdempotencyKeys").mockResolvedValue();
-    vi.spyOn(MaintenanceRepository.prototype, "reconcileContactScores").mockResolvedValue(0);
     const form = await createPublicForm("processed-retention");
     const response = await publicPost(form.path, {
       email: "retention@example.com",

@@ -1,7 +1,7 @@
 import { Archive } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -42,7 +42,7 @@ export function DealSidebar({
           </p>
         </CardContent>
       </Card>
-      <ArchiveConfirm
+      <AdminArchiveConfirm
         label={deal.name}
         trigger={<Button variant="destructive" className="self-start" />}
         triggerContent={

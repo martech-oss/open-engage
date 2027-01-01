@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshSegment as refreshSegmentResource } from "@/features/segments/segment-api";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
 import { useFormSubmission } from "@/hooks/use-form-submission";
+import { useWorkspaceCapability } from "@/lib/app-bootstrap";
 import { saveFile } from "@/lib/csv";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
@@ -36,6 +37,7 @@ import { useKeyedContactSelection } from "./selection";
 export function useContactsPageController(initialSearch: ContactSearch) {
   const { formatRelativeTime } = useWorkspaceFormatters();
   const queryClient = useQueryClient();
+  const canArchive = useWorkspaceCapability("manageWorkspace");
   const paginationKey = contactPaginationKey(initialSearch);
   const {
     cursor,
@@ -199,6 +201,7 @@ export function useContactsPageController(initialSearch: ContactSearch) {
 
   const segmentFilter = selectedSegmentFilter(filters, options);
   const columns = contactColumns({
+    canArchive,
     contacts,
     formatRelativeTime,
     selected,

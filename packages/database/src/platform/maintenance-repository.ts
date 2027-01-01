@@ -43,35 +43,38 @@ export class MaintenanceRepository extends DatabaseRepository {
     await this.database.orm.batch([first!, ...rest]);
   }
 
-  /**
-   * Rolls delivery_events for `day` up into daily_metrics, one row per
-   * workspace. Identifiers are ${table.col} interpolations so renames stay
-   * compiler-driven; the GROUP BY + upsert shape isn't expressible via the
-   * query builder alone.
-   */
+  /** Rolls delivery_events for `day` up into daily_metrics, one row per workspace. */
   public async rollupDailyMetrics(day: string): Promise<void> {
-    await this.database.orm.run(sql`
-      INSERT INTO ${dailyMetrics}
-        (${dailyMetrics.workspaceId}, ${dailyMetrics.metricDate}, ${dailyMetrics.dimensionType},
-         ${dailyMetrics.dimensionId}, ${dailyMetrics.accepted}, ${dailyMetrics.delivered},
-         ${dailyMetrics.opened}, ${dailyMetrics.clicked}, ${dailyMetrics.bounced},
-         ${dailyMetrics.complained}, ${dailyMetrics.unsubscribed}, ${dailyMetrics.failed})
-      SELECT ${deliveryEvents.workspaceId}, substr(${deliveryEvents.occurredAt}, 1, 10), 'workspace',
-        ${deliveryEvents.workspaceId},
-        SUM(${deliveryEvents.type} = 'accepted'), SUM(${deliveryEvents.type} = 'delivered'),
-        SUM(${deliveryEvents.type} = 'opened'), SUM(${deliveryEvents.type} = 'clicked'),
-        SUM(${deliveryEvents.type} = 'bounced'), SUM(${deliveryEvents.type} = 'complained'),
-        SUM(${deliveryEvents.type} = 'unsubscribed'), SUM(${deliveryEvents.type} = 'failed')
-      FROM ${deliveryEvents}
-      WHERE substr(${deliveryEvents.occurredAt}, 1, 10) = ${day}
-      GROUP BY ${deliveryEvents.workspaceId}, substr(${deliveryEvents.occurredAt}, 1, 10)
-      ON CONFLICT(${dailyMetrics.workspaceId}, ${dailyMetrics.metricDate}, ${dailyMetrics.dimensionType}, ${dailyMetrics.dimensionId})
-      DO UPDATE SET
-        ${dailyMetrics.accepted} = excluded.accepted, ${dailyMetrics.delivered} = excluded.delivered,
-        ${dailyMetrics.opened} = excluded.opened, ${dailyMetrics.clicked} = excluded.clicked,
-        ${dailyMetrics.bounced} = excluded.bounced, ${dailyMetrics.complained} = excluded.complained,
-        ${dailyMetrics.unsubscribed} = excluded.unsubscribed, ${dailyMetrics.failed} = excluded.failed
-    `);
+    const count = (type: string) => sql`SUM(${deliveryEvents.type} = ${type})`;
+    await this.database.orm
+      .insert(dailyMetrics)
+      .select(
+        // Values follow the table's column order.
+        sql`SELECT ${deliveryEvents.workspaceId}, ${day}, 'workspace', ${deliveryEvents.workspaceId},
+            ${count("accepted")}, ${count("delivered")}, ${count("opened")}, ${count("clicked")},
+            ${count("bounced")}, ${count("complained")}, ${count("unsubscribed")}, ${count("failed")}
+          FROM ${deliveryEvents}
+          WHERE substr(${deliveryEvents.occurredAt}, 1, 10) = ${day}
+          GROUP BY ${deliveryEvents.workspaceId}`,
+      )
+      .onConflictDoUpdate({
+        target: [
+          dailyMetrics.workspaceId,
+          dailyMetrics.metricDate,
+          dailyMetrics.dimensionType,
+          dailyMetrics.dimensionId,
+        ],
+        set: {
+          accepted: sql`excluded.accepted`,
+          delivered: sql`excluded.delivered`,
+          opened: sql`excluded.opened`,
+          clicked: sql`excluded.clicked`,
+          bounced: sql`excluded.bounced`,
+          complained: sql`excluded.complained`,
+          unsubscribed: sql`excluded.unsubscribed`,
+          failed: sql`excluded.failed`,
+        },
+      });
   }
 
   public async purgeExpiredIdempotencyKeys(now: string): Promise<void> {
@@ -95,11 +98,14 @@ export class MaintenanceRepository extends DatabaseRepository {
    * writer can in principle leave them inconsistent - this sweep is the
    * safety net. Contacts with no score events cannot have drifted from their
    * default 0, so the drift comparison alone already skips them.
+   * An automation's category score change logs its delta but leaves
+   * contacts.score alone, so those events are not part of the total.
    */
   public async reconcileContactScores(now: string): Promise<number> {
     const total = sql<number>`(SELECT COALESCE(SUM(${scoreEvents.delta}), 0) FROM ${scoreEvents}
       WHERE ${scoreEvents.workspaceId} = ${contacts.workspaceId}
-        AND ${scoreEvents.contactId} = ${contacts.id})`;
+        AND ${scoreEvents.contactId} = ${contacts.id}
+        AND ${scoreEvents.reason} NOT LIKE 'automation:category:%')`;
     const result = await this.database.orm
       .update(contacts)
       .set({ score: total, updatedAt: now })

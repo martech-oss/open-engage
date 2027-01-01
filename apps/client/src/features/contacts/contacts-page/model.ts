@@ -7,12 +7,13 @@ export type BulkActionDefinition = {
   action: BulkAction;
   label: string;
   resource?: "tag" | "segment";
+  adminOnly?: boolean;
 };
 
 export const BULK_ACTIONS: BulkActionDefinition[] = [
   { action: "add_tag", label: "タグを追加", resource: "tag" },
   { action: "add_segment", label: "リストへ追加", resource: "segment" },
-  { action: "archive", label: "アーカイブ" },
+  { action: "archive", label: "アーカイブ", adminOnly: true },
 ];
 
 export function contactPaginationKey(search: ContactSearch): string {

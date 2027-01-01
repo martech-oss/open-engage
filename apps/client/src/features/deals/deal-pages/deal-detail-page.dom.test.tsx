@@ -16,6 +16,8 @@ const mutations = vi.hoisted(() => ({
   deleteTask: { mutateAsync: vi.fn<(input: unknown) => Promise<void>>() },
 }));
 
+vi.mock("@/lib/app-bootstrap", () => ({ useWorkspaceCapability: () => true }));
+
 const detail: DealDetailData = {
   deal: {
     id: "deal-a",

@@ -86,14 +86,20 @@ export async function runDailyMaintenance(env: RuntimeEnv): Promise<void> {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
   const repository = new MaintenanceRepository(createDatabase(env.DB));
   const events = await repository.findEventsToArchive(cutoff);
-  if (events.length > 0) {
-    const firstWorkspace = primitiveString(events[0]?.["workspaceId"], "unknown");
-    const key = `${firstWorkspace}/archives/contact-events/${new Date().toISOString()}.${uuidv7()}.ndjson`;
-    await env.ASSETS_BUCKET.put(key, events.map((event) => JSON.stringify(event)).join("\n"), {
+  const byWorkspace = new Map<string, typeof events>();
+  for (const event of events) {
+    const workspaceId = primitiveString(event["workspaceId"], "unknown");
+    const group = byWorkspace.get(workspaceId);
+    if (group) group.push(event);
+    else byWorkspace.set(workspaceId, [event]);
+  }
+  for (const [workspaceId, archived] of byWorkspace) {
+    const key = `${workspaceId}/archives/contact-events/${new Date().toISOString()}.${uuidv7()}.ndjson`;
+    await env.ASSETS_BUCKET.put(key, archived.map((event) => JSON.stringify(event)).join("\n"), {
       httpMetadata: { contentType: "application/x-ndjson" },
     });
-    for (let offset = 0; offset < events.length; offset += 50) {
-      const chunk = events.slice(offset, offset + 50);
+    for (let offset = 0; offset < archived.length; offset += 50) {
+      const chunk = archived.slice(offset, offset + 50);
       await repository.archiveEvents(
         chunk.map((event) => primitiveString(event["id"])),
         new Date().toISOString(),

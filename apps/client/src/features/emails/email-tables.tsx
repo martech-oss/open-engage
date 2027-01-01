@@ -2,7 +2,7 @@ import { Pencil } from "lucide-react";
 import { type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import { type DataTableColumn, DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -122,7 +122,7 @@ export function TemplateTable({
           >
             公開
           </Button>
-          <ArchiveConfirm label={template.name} onConfirm={() => void archive(template)} />
+          <AdminArchiveConfirm label={template.name} onConfirm={() => void archive(template)} />
         </div>
       ),
       headClassName: "text-right",

@@ -2,7 +2,7 @@ import { Code2, ExternalLink, Pencil, Rows3 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CopyButton, MetricCard, MetricGrid } from "@/components/app-ui";
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import type { DataTableColumn } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 
@@ -78,7 +78,7 @@ export function signupFormColumns({
             >
               <Pencil />
             </Button>
-            <ArchiveConfirm
+            <AdminArchiveConfirm
               label={item.name}
               description={`「${item.name}」は公開を終了し、通常の一覧から非表示になります。`}
               onConfirm={() => onArchive(item)}
