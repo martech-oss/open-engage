@@ -74,6 +74,9 @@ export class ProjectCloneQueryRepository extends WorkspaceRepository {
         targetProjectId: jobs.targetProjectId,
         options: jobs.options,
         sharedReferences: jobs.sharedReferences,
+        skippedResources: sql<
+          string | null
+        >`json_extract(${jobs.referenceMap}, '$.skippedResources')`,
         status: jobs.status,
         error: jobs.error,
         createdAt: jobs.createdAt,
@@ -96,6 +99,7 @@ export class ProjectCloneQueryRepository extends WorkspaceRepository {
       ...row,
       options: JSON.parse(row.options),
       sharedReferences: JSON.parse(row.sharedReferences),
+      skippedResources: JSON.parse(row.skippedResources ?? "[]"),
       resources: resources.map((resource) => JSON.parse(resource.metadata)),
       totalCount: resources.length,
       preparedCount: resources.filter((resource) => resource.prepared).length,

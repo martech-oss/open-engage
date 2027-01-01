@@ -15,6 +15,7 @@ export interface ProjectCloneCapture {
   options: ProjectCloneOptions;
   snapshots: ProjectCloneSnapshot[];
   sharedReferences: ProjectClonePreview["sharedReferences"];
+  skippedResources: ProjectClonePreview["skippedResources"];
   referenceMap: ProjectCloneReferenceMap;
 }
 
@@ -25,5 +26,15 @@ export class ProjectCloneError extends Error {
   ) {
     super(message);
     this.name = "ProjectCloneError";
+  }
+}
+
+/** The resource itself cannot be copied. A project that only links it is cloned without it. */
+export class UncloneableResourceError extends ProjectCloneError {
+  public constructor(
+    public readonly resource: ProjectClonePreview["skippedResources"][number],
+    message: string,
+  ) {
+    super("invalid", message);
   }
 }

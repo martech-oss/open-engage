@@ -236,3 +236,48 @@ it("rewrites a linked transactional Markdown destination through the frozen LP s
     `[Offer](https://localhost:8787/p/${f.slug}/${targetPage.targetSlug}?source=email#join) and [External](https://external.example/offer)`,
   );
 });
+
+it("clones a project without its marketing emails and archived resources, and says so", async () => {
+  const f = await seedWorkspaceClient(env.DB);
+  const project = await f.client.projects.create({ name: "Source" });
+  const kept = await f.client.website.createPage({
+    name: "Kept",
+    slug: "kept",
+    document: emptyLandingPageDocument(),
+  });
+  const archived = await f.client.website.createPage({
+    name: "Archived",
+    slug: "archived",
+    document: emptyLandingPageDocument(),
+  });
+  const email = await f.client.emails.createTemplate({
+    name: "Newsletter",
+    purpose: "transactional",
+    subject: "News",
+    content: defaultEmailDocumentV2(),
+  });
+  for (const [resourceType, resourceId] of [
+    ["landing_page", kept.id],
+    ["landing_page", archived.id],
+    ["email_sequence", email.id],
+  ] as const)
+    await f.client.projects.addItem({ id: project.id, resourceType, resourceId });
+  await f.client.website.archivePage({ id: archived.id });
+  // Marketing templates predate the transactional-only rule.
+  await env.DB.prepare("UPDATE email_templates SET purpose='marketing' WHERE id=?")
+    .bind(email.id)
+    .run();
+
+  const clone = await f.client.projects.clonePreview({ id: project.id, options: cloneOptions });
+  expect(clone.resources.some((resource) => resource.sourceId === kept.id)).toBe(true);
+  expect([...clone.skippedResources].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    { kind: "landing_page", id: archived.id, name: "Archived", reason: "アーカイブ済み" },
+    {
+      kind: "email_sequence",
+      id: email.id,
+      name: "Newsletter",
+      reason: "Transactional以外のメール",
+    },
+  ]);
+  await finishClone(f, project.id, clone.id);
+});

@@ -13,7 +13,7 @@ export function registerProjectCloneTools(server: McpServer, context: McpToolCon
   registerRpcTool(
     server,
     "preview_project_clone",
-    "Create a persisted clone preview fixing source versions, copied resources, shared references and destination options. Returns the job id required to start.",
+    "Create a persisted clone preview fixing source versions, copied resources, linked resources left out (skippedResources), shared references and destination options. Returns the job id required to start.",
     inputSchemaOf(contract.clonePreview),
     api.clonePreview,
   );

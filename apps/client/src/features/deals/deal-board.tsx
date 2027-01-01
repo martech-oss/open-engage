@@ -37,6 +37,15 @@ import { useWorkspaceFormatters } from "@/lib/workspace-time";
 
 import { DealStatusBadge } from "./deal-widgets";
 
+/** Amounts in different currencies cannot be added, so each gets its own total. */
+export function formatStageTotal(deals: Pick<DealSummary, "currency" | "value">[]): string {
+  const totals = new Map<string, number>();
+  for (const deal of deals)
+    totals.set(deal.currency, (totals.get(deal.currency) ?? 0) + deal.value);
+  if (totals.size === 0) return formatMoney(0, "JPY");
+  return [...totals].map(([currency, total]) => formatMoney(total, currency)).join(" + ");
+}
+
 export function DealBoard({
   pipeline,
   deals,
@@ -63,7 +72,6 @@ export function DealBoard({
       <div className="grid min-w-max auto-cols-[minmax(280px,1fr)] grid-flow-col gap-4">
         {pipeline.stages.map((stage, index) => {
           const stageDeals = deals.filter((deal) => deal.stageId === stage.id);
-          const total = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
           return (
             <section
               key={stage.id}
@@ -89,7 +97,7 @@ export function DealBoard({
                     <Badge variant="secondary">{stageDeals.length}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatMoney(total, stageDeals[0]?.currency ?? "JPY")} · 成約確度
+                    {formatStageTotal(stageDeals)} · 成約確度
                     {stage.probability}%
                   </p>
                 </div>

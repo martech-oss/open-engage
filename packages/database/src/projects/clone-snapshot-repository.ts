@@ -26,11 +26,24 @@ import {
 } from "./clone-settings-repository";
 import {
   ProjectCloneError,
+  UncloneableResourceError,
   type ProjectCloneCapture,
   type ProjectCloneSnapshot,
 } from "./clone-types";
 import { formProgramBindings } from "./form-program-schema";
 import { projectItems, projects } from "./schema";
+
+const ARCHIVED = "アーカイブ済み";
+
+function uncloneable(
+  kind: ProjectResourceType,
+  id: string,
+  name: string,
+  reason: string,
+  message: string,
+): UncloneableResourceError {
+  return new UncloneableResourceError({ kind, id, name, reason }, message);
+}
 
 /** Captures immutable source payloads; the worker never rereads mutable source content. */
 export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
@@ -62,6 +75,7 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
       options,
       snapshots: [],
       sharedReferences: [],
+      skippedResources: [],
       referenceMap: { ids: { [projectId]: targetProjectId }, segmentSlugs: {}, managedUrls: {} },
     };
     const add = (
@@ -221,7 +235,13 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
             id,
           );
           if (row.status === "archived" && !pinnedFormVersion)
-            throw new ProjectCloneError("invalid", "アーカイブされたフォームは複製できません");
+            throw uncloneable(
+              kind,
+              id,
+              row.name,
+              ARCHIVED,
+              "アーカイブされたフォームは複製できません",
+            );
           const published = await orm
             .select()
             .from(formVersions)
@@ -295,7 +315,7 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
             id,
           );
           if (row.status === "archived")
-            throw new ProjectCloneError("invalid", "アーカイブされたLPは複製できません");
+            throw uncloneable(kind, id, row.name, ARCHIVED, "アーカイブされたLPは複製できません");
           const snapshot = add(kind, row, linked);
           const versionId = row.publishedVersionId ?? row.currentVersionId;
           if (!versionId) throw new ProjectCloneError("invalid", "LPの複製元の版がありません");
@@ -329,7 +349,13 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
             id,
           );
           if (row.status === "archived")
-            throw new ProjectCloneError("invalid", "アーカイブされたAutomationは複製できません");
+            throw uncloneable(
+              kind,
+              id,
+              row.name,
+              ARCHIVED,
+              "アーカイブされたAutomationは複製できません",
+            );
           const versionId = row.publishedVersionId ?? row.draftVersionId;
           if (!versionId)
             throw new ProjectCloneError("invalid", "Automationの複製元の版がありません");
@@ -381,17 +407,19 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
             await orm
               .select()
               .from(customRedirects)
-              .where(
-                and(
-                  this.inWorkspace(customRedirects),
-                  eq(customRedirects.id, id),
-                  isNull(customRedirects.archivedAt),
-                ),
-              )
+              .where(and(this.inWorkspace(customRedirects), eq(customRedirects.id, id)))
               .get(),
             kind,
             id,
           );
+          if (row.archivedAt)
+            throw uncloneable(
+              kind,
+              id,
+              row.name,
+              ARCHIVED,
+              "アーカイブされたリダイレクトは複製できません",
+            );
           add(kind, row, linked);
           break;
         }
@@ -400,20 +428,25 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
             await orm
               .select()
               .from(emailTemplates)
-              .where(
-                and(
-                  this.inWorkspace(emailTemplates),
-                  eq(emailTemplates.id, id),
-                  isNull(emailTemplates.archivedAt),
-                ),
-              )
+              .where(and(this.inWorkspace(emailTemplates), eq(emailTemplates.id, id)))
               .get(),
             kind,
             id,
           );
+          if (row.archivedAt)
+            throw uncloneable(
+              kind,
+              id,
+              row.name,
+              ARCHIVED,
+              "アーカイブされたメールは複製できません",
+            );
           if (row.purpose !== "transactional")
-            throw new ProjectCloneError(
-              "invalid",
+            throw uncloneable(
+              kind,
+              id,
+              row.name,
+              "Transactional以外のメール",
               "複製できるメールはTransactionalテンプレートのみです",
             );
           add(
@@ -429,8 +462,21 @@ export class ProjectCloneSnapshotRepository extends WorkspaceRepository {
         }
       }
     };
-    for (const link of links)
-      await captureResource(link.resourceType as ProjectResourceType, link.resourceId, true);
+    for (const link of links) {
+      try {
+        await captureResource(link.resourceType as ProjectResourceType, link.resourceId, true);
+      } catch (error) {
+        // Only the linked resource itself may be left out; a copied page or
+        // flow that depends on an uncloneable one would be broken.
+        if (!(error instanceof UncloneableResourceError) || error.resource.id !== link.resourceId)
+          throw error;
+        result.skippedResources.push(error.resource);
+      }
+    }
+    // A published page can still bring in its pinned copy of an archived form.
+    result.skippedResources = result.skippedResources.filter(
+      (skipped) => !snapshots.has(`${skipped.kind}:${skipped.id}`),
+    );
     // Add future configuration adapters here; each is a snapshot, never live source data.
     result.snapshots = [...snapshots.values()];
     validateCloneProgramBindings(result);

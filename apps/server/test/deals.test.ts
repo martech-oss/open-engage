@@ -265,6 +265,50 @@ describe("Deals CRM", () => {
     });
   });
 
+  it("counts tasks the way the task list shows them", async () => {
+    const { client, workspaceId, userId } = await seedWorkspaceClient(env.DB);
+    const pipeline = (await client.deals.options()).pipelines[0]!;
+    const contact = await client.contacts.create({ email: "task@example.com" });
+    const deal = await client.deals.create({
+      pipelineId: pipeline.id,
+      stageId: pipeline.stages[0]!.id,
+      name: "Archived",
+      value: 1,
+      currency: "JPY",
+    });
+    await client.deals.createTask({ dealId: deal.id, type: "call", title: "Old", notes: "" });
+    await client.deals.archive({ id: deal.id });
+    const at = "2026-01-01T00:00:00.000Z";
+    await env.DB.prepare(
+      `INSERT INTO deal_tasks (id, workspace_id, contact_id, type, title, notes, status,
+         assigned_user_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'task', 'Contact only', '', 'open', ?, ?, ?)`,
+    )
+      .bind(crypto.randomUUID(), workspaceId, contact.id, userId, at, at)
+      .run();
+
+    await expect(client.deals.listTasks({ status: "open" })).resolves.toHaveLength(1);
+    const report = await client.reports.deals({ from: "2026-01-01", to: "2026-01-31" });
+    expect(report.summary.openTasks).toBe(1);
+  });
+
+  it("refuses to remove a stage that only archived deals still use", async () => {
+    const { client } = await seedWorkspaceClient(env.DB);
+    const pipeline = (await client.deals.options()).pipelines[0]!;
+    const [first, ...rest] = pipeline.stages;
+    const deal = await client.deals.create({
+      pipelineId: pipeline.id,
+      stageId: first!.id,
+      name: "Archived",
+      value: 1,
+      currency: "JPY",
+    });
+    await client.deals.archive({ id: deal.id });
+    await expect(
+      client.deals.updatePipeline({ id: pipeline.id, stages: rest }),
+    ).rejects.toMatchObject({ code: "DEAL_STAGE_IN_USE" });
+  });
+
   it("creates, updates, and archives additional pipelines", async () => {
     const { client, workspaceId, userId } = await seedWorkspaceClient(env.DB, {
       timezone: "Asia/Tokyo",

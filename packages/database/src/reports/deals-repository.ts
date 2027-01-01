@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { user } from "../auth/schema";
 import { dealStages, dealTasks, deals } from "../deals/schema";
+import { activeDealTasks } from "../deals/task-scope";
 import { nowIso } from "../shared/database-utils";
 import { reportDaysCte, ReportsBatchRepository } from "./batch-repository";
 import type { DealsSummaryData, ReportDateRange } from "./types";
@@ -111,8 +112,7 @@ export class DealsReportsRepository extends ReportsBatchRepository {
           COUNT(CASE WHEN ${dealTasks.status} = 'open' AND ${dealTasks.dueAt} < ${now} THEN 1 END) AS overdue_tasks,
           COUNT(CASE WHEN ${dealTasks.completedAt} >= ${range.fromTimestamp} AND ${dealTasks.completedAt} < ${range.toExclusiveTimestamp} THEN 1 END)
             AS completed_tasks
-        FROM ${dealTasks}
-        WHERE ${dealTasks.workspaceId} = ${workspaceId}
+        ${activeDealTasks(workspaceId)}
       `,
     );
     return {
