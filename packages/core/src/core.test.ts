@@ -66,6 +66,67 @@ describe("automation validation", () => {
     };
     expect(validateAutomation(definition)).toEqual([]);
   });
+
+  const source = {
+    id: "source",
+    type: "source" as const,
+    position: { x: 0, y: 0 },
+    config: { source: "contact_created" as const, reentry: "once" as const },
+  };
+
+  it("rejects a no branch on a decision, which only resolves to yes or timeout", () => {
+    const definition: AutomationDefinition = {
+      name: "decision",
+      description: "",
+      timezone: "UTC",
+      nodes: [
+        source,
+        {
+          id: "decision",
+          type: "decision",
+          position: { x: 0, y: 100 },
+          config: { event: "opened", withinMinutes: 60 },
+        },
+        {
+          id: "after",
+          type: "delay",
+          position: { x: 0, y: 200 },
+          config: { mode: "relative", minutes: 1 },
+        },
+      ],
+      edges: [
+        { id: "one", source: "source", target: "decision", branch: "next" },
+        { id: "two", source: "decision", target: "after", branch: "no" },
+      ],
+    };
+    expect(validateAutomation(definition)).toMatchObject([
+      { code: "invalid_branch", edgeId: "two" },
+    ]);
+  });
+
+  it.each([
+    [17, 9],
+    [9, 9],
+  ])("rejects a delivery window from %i to %i, which never opens", (startHour, endHour) => {
+    const definition: AutomationDefinition = {
+      name: "window",
+      description: "",
+      timezone: "UTC",
+      nodes: [
+        source,
+        {
+          id: "window",
+          type: "delay",
+          position: { x: 0, y: 100 },
+          config: { mode: "window", minutes: 1, weekdays: [1], startHour, endHour },
+        },
+      ],
+      edges: [{ id: "one", source: "source", target: "window", branch: "next" }],
+    };
+    expect(validateAutomation(definition)).toMatchObject([
+      { code: "invalid_window", nodeId: "window" },
+    ]);
+  });
 });
 
 describe("segment compiler", () => {

@@ -51,6 +51,19 @@ export function computeDueAt(node: DelayNode, now: Date, timezone: string): Date
   throw new Error("Unable to find a delivery window within 14 days");
 }
 
+/**
+ * Where a published schedule resumes: after its last run, but never before the
+ * current version was published, so a republish does not run slots it missed.
+ */
+export function automationScheduleStart(
+  lastSlot: string | null | undefined,
+  publishedAt: string | null,
+  now: Date,
+): Date {
+  const times = [lastSlot, publishedAt].flatMap((value) => (value ? [Date.parse(value)] : []));
+  return times.length > 0 ? new Date(Math.max(...times)) : now;
+}
+
 /** Latest due calendar slot in (after, through]; downtime collapses into one run. */
 export function latestAutomationSlot(
   schedule: AutomationSchedule,

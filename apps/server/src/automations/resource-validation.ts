@@ -15,7 +15,7 @@ import { SegmentQueryRepository } from "@openengage/database/segments";
 import { SignupFormRepository } from "@openengage/database/web";
 import { WorkspaceSettingsRepository } from "@openengage/database/workspaces";
 
-import { loadSegmentCatalog, validateSegmentFilter } from "../segments/validation-service";
+import { validateSegmentFilter } from "../segments/validation-service";
 
 interface ResourceReferences {
   emailTemplates: Set<string>;
@@ -27,6 +27,8 @@ interface ResourceReferences {
   projects?: Map<string, Set<string>>;
   callableAutomations?: Set<string>;
   scoringCategories?: Set<string>;
+  salesOwners?: Set<string>;
+  assignmentGroups?: Set<string>;
 }
 
 export interface AutomationResourceContext {
@@ -36,7 +38,7 @@ export interface AutomationResourceContext {
 }
 
 export interface AutomationResourceValidationIssue {
-  kind: AutomationResourceKind | "filter";
+  kind: AutomationResourceKind | "filter" | "sales_assignee";
   resourceId: string;
   nodeId: string;
   message: string;
@@ -56,7 +58,7 @@ export async function loadAutomationResourceContext(
     topics,
     workspaceDetails,
     execution,
-    segmentCatalog,
+    salesAssignees,
   ] = await Promise.all([
     new MessagingRepository(database, workspace).listEmailTemplates(false),
     new SignupFormRepository(database, workspace).listSignupForms(),
@@ -66,7 +68,7 @@ export async function loadAutomationResourceContext(
     new ConsentRepository(database, workspace).listTopics(),
     new WorkspaceSettingsRepository(database, workspace).getWorkspace(),
     new AutomationCatalogRepository(database, workspace).executionOptions(),
-    loadSegmentCatalog(database, workspace),
+    new AutomationCatalogRepository(database, workspace).salesAssignees(),
   ]);
 
   const emailTemplates = templates
@@ -94,7 +96,7 @@ export async function loadAutomationResourceContext(
     .slice(0, 1_000);
 
   return {
-    validateFilter: (filter) => validateSegmentFilter(database, workspace, filter, segmentCatalog),
+    validateFilter: (filter) => validateSegmentFilter(database, workspace, filter),
     catalog: {
       projects: execution.projects,
       callableAutomations: execution.callableAutomations,
@@ -116,6 +118,8 @@ export async function loadAutomationResourceContext(
       ),
       callableAutomations: ids(execution.callableAutomations),
       scoringCategories: ids(execution.scoringCategories),
+      salesOwners: new Set(salesAssignees.ownerIds),
+      assignmentGroups: new Set(salesAssignees.groupIds),
       emailTemplates: ids(emailTemplates),
       forms: ids(publishedForms),
       segments: new Map(
@@ -271,6 +275,22 @@ export async function validateAutomationResources(
             node.id,
           );
         break;
+      case "handoff_to_sales": {
+        const { groupId, ownerUserId, preserveOwner } = node.config;
+        const assignable = groupId
+          ? references.assignmentGroups?.has(groupId)
+          : ownerUserId
+            ? references.salesOwners?.has(ownerUserId)
+            : preserveOwner;
+        if (!assignable)
+          issues.push({
+            kind: "sales_assignee",
+            resourceId: groupId ?? ownerUserId ?? "",
+            nodeId: node.id,
+            message: `ノード ${node.id} の営業引き渡しに、割り当て可能な担当者またはグループを指定してください`,
+          });
+        break;
+      }
       case "update_field":
         break;
     }

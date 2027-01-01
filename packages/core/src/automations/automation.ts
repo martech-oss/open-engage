@@ -10,7 +10,8 @@ export interface AutomationValidationIssue {
     | "cycle"
     | "unreachable"
     | "invalid_branch"
-    | "duplicate_branch";
+    | "duplicate_branch"
+    | "invalid_window";
   message: string;
   nodeId?: string;
   edgeId?: string;
@@ -21,7 +22,8 @@ const branchesByNodeType: Record<AutomationNode["type"], ReadonlySet<AutomationE
   action: new Set(["next"]),
   delay: new Set(["next"]),
   condition: new Set(["yes", "no"]),
-  decision: new Set(["yes", "no", "timeout"]),
+  // A decision waits for its event, so "it did not happen" is only ever a timeout.
+  decision: new Set(["yes", "timeout"]),
 };
 
 export function validateAutomation(definition: AutomationDefinition): AutomationValidationIssue[] {
@@ -38,6 +40,17 @@ export function validateAutomation(definition: AutomationDefinition): Automation
       });
     }
     nodes.set(node.id, node);
+    if (
+      node.type === "delay" &&
+      node.config.mode === "window" &&
+      node.config.startHour >= node.config.endHour
+    ) {
+      issues.push({
+        code: "invalid_window",
+        message: `Delivery window of ${node.id} must end after it starts`,
+        nodeId: node.id,
+      });
+    }
   }
 
   const sources = definition.nodes.filter((node) => node.type === "source");

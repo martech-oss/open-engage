@@ -1,4 +1,8 @@
-import { automationDefinitionSchema, latestAutomationSlot } from "@openengage/core/automations";
+import {
+  automationDefinitionSchema,
+  automationScheduleStart,
+  latestAutomationSlot,
+} from "@openengage/core/automations";
 import {
   AutomationEnrollmentRepository,
   AutomationRunRepository,
@@ -72,7 +76,7 @@ export async function dispatchScheduledAutomationRuns(
         const last = await recovery.latestSlot(row.workspaceId, row.automationId);
         const slot = latestAutomationSlot(
           source.config.schedule,
-          new Date(last ?? row.publishedAt ?? now.toISOString()),
+          automationScheduleStart(last, row.publishedAt, now),
           now,
           graph.timezone,
         );
