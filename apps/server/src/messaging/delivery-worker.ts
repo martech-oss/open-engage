@@ -197,7 +197,13 @@ export async function processDelivery(deliveryId: string, env: RuntimeEnv): Prom
   try {
     if (delivery.contactId) {
       const gate = await readConsentGate(delivery, database);
-      const decision = evaluateSendEligibility(delivery.purpose, gate);
+      const decision = evaluateSendEligibility(
+        delivery.purpose,
+        // Suppression is about an email address; webhooks stop only for archived contacts.
+        delivery.channel === "email"
+          ? gate
+          : { ...gate, globalStatus: "subscribed", suppressed: false },
+      );
       if (!decision.allowed) {
         await repository.markSuppressed(delivery.id, delivery.leaseId, decision.reason);
         return;

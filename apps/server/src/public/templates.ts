@@ -166,7 +166,7 @@ export function renderPublicForm(
           const input = form.querySelector('input[name="oe_v"]');
           if (input) { input.value = body.data.visitorToken; input.defaultValue = body.data.visitorToken; }
           const targetOrigin = parentOrigin ?? (document.referrer ? new URL(document.referrer).origin : location.origin);
-          window.parent.postMessage({ type: "openengage:form-identity", visitorToken: body.data.visitorToken }, targetOrigin);
+          window.parent.postMessage({ type: "openengage:form-identity", visitorToken: body.data.visitorToken, visitorChanged: body.data.visitorChanged === true }, targetOrigin);
         }
         delete form.dataset.submissionKey;
         form.reset();

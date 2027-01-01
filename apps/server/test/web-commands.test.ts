@@ -118,6 +118,53 @@ describe("Web commands", () => {
     expect(update).toEqual(originalUpdate);
   });
 
+  it("keeps the current draft when an update carries no document", async () => {
+    const { pages, designs } = await commandFixture();
+    const created = await pages.create(
+      landingPageCreateSchema.parse({
+        name: "Before",
+        slug: "before",
+        document: { ...emptyLandingPageDocument("Draft"), html: "<main>Written</main>" },
+      }),
+    );
+    if (created.kind !== "ok") throw new Error("Expected creation");
+    const renamed = await pages.update({
+      ...landingPageWriteSchema.parse({ name: "After", slug: "after" }),
+      id: created.id,
+    });
+    if (renamed.kind !== "ok") throw new Error("Expected update");
+    expect(await designs.version(created.id, renamed.versionId)).toMatchObject({
+      document: { title: "Draft", html: "<main>Written</main>" },
+    });
+  });
+
+  it("normalizes a form's allowed domains and refuses unusable ones", async () => {
+    const { forms, database, workspace } = await commandFixture();
+    const input = signupFormCreateSchema.parse({
+      name: "Domains",
+      definition: {},
+      turnstileEnabled: false,
+      allowedDomains: ["https://Example.com/contact"],
+    });
+    const created = await forms.create(input);
+    if (created.kind !== "ok") throw new Error("Expected creation");
+    const saved = await new SignupFormRepository(database, workspace).listSignupForms();
+    expect(saved[0]?.allowedDomains).toEqual(["example.com"]);
+    await expect(forms.create({ ...input, allowedDomains: ["not a domain"] })).resolves.toEqual({
+      kind: "invalid_domain",
+    });
+    await expect(
+      forms.update({ ...input, slug: "domains", id: created.id, allowedDomains: ["*"] }),
+    ).resolves.toEqual({ kind: "invalid_domain" });
+  });
+
+  it("requires options on a select field only when writing it", () => {
+    const definition = { fields: [{ key: "size", kind: "custom", type: "select" }] };
+    const form = { name: "Select", slug: "select", definition };
+    expect(signupFormWriteSchema.safeParse(form).success).toBe(false);
+    expect(signupFormWriteSchema.shape.definition.safeParse({ fields: [] }).success).toBe(true);
+  });
+
   it("retries an automatic form slug after a real unique collision, but returns explicit conflicts", async () => {
     const { forms, database, workspace } = await commandFixture();
     const input = freezeDeep(signupFormCreateSchema.parse({ name: "Signup", definition: {} }));

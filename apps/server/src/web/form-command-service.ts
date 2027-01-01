@@ -11,12 +11,14 @@ import { SignupFormRepository } from "@openengage/database/web";
 import type { RuntimeEnv } from "../env";
 import { availableSlug } from "../workspaces/slug-service";
 import { hasTurnstileConfiguration } from "./config";
+import { isValidDomain, normalizeDomain } from "./domain";
 
 const FORM_SLUG_UNIQUE_COLUMNS = ["forms.workspace_id", "forms.slug"] as const;
 
 type FormWriteOutcome =
   | { kind: "ok"; id: string }
   | { kind: "turnstile_not_configured" }
+  | { kind: "invalid_domain" }
   | { kind: "variable_invalid"; cause: unknown }
   | { kind: "slug_taken"; cause: unknown };
 
@@ -38,6 +40,8 @@ export class FormCommandService {
       !hasTurnstileConfiguration(this.env)
     )
       return { kind: "turnstile_not_configured" };
+    const allowedDomains = input.allowedDomains.map(normalizeDomain);
+    if (!allowedDomains.every(isValidDomain)) return { kind: "invalid_domain" };
     let slug =
       input.slug ??
       (await availableSlug(input.name, "signup-form", (candidate) =>
@@ -45,7 +49,7 @@ export class FormCommandService {
       ));
     for (;;) {
       try {
-        const created = await this.repository.createSignupForm({ ...input, slug });
+        const created = await this.repository.createSignupForm({ ...input, allowedDomains, slug });
         return { kind: "ok", id: created.id };
       } catch (error) {
         if (isVariableError(error)) return { kind: "variable_invalid", cause: error };
@@ -68,8 +72,11 @@ export class FormCommandService {
     )
       return { kind: "turnstile_not_configured" };
     const { id, ...changes } = input;
+    const allowedDomains = changes.allowedDomains.map(normalizeDomain);
+    if (!allowedDomains.every(isValidDomain)) return { kind: "invalid_domain" };
     try {
-      if (!(await this.repository.updateSignupForm(id, changes))) return { kind: "not_found" };
+      if (!(await this.repository.updateSignupForm(id, { ...changes, allowedDomains })))
+        return { kind: "not_found" };
     } catch (error) {
       if (isVariableError(error)) return { kind: "variable_invalid", cause: error };
       if (isUniqueConstraintError(error, FORM_SLUG_UNIQUE_COLUMNS))

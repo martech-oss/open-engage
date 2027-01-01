@@ -134,7 +134,7 @@ it("returns a rotated identity to the verified parent when the referrer is absen
     Response.json({
       data: url.endsWith("/fields")
         ? { answered: [] }
-        : { visitorToken: "rotated-bob", message: "Done" },
+        : { visitorToken: "rotated-bob", visitorChanged: true, message: "Done" },
     }),
   );
   // oxlint-disable-next-line typescript/no-implied-eval -- Run only our generated form runtime in a controlled DOM.
@@ -163,7 +163,7 @@ it("returns a rotated identity to the verified parent when the referrer is absen
   form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   await vi.waitFor(() =>
     expect(parent.postMessage).toHaveBeenCalledWith(
-      { type: "openengage:form-identity", visitorToken: "rotated-bob" },
+      { type: "openengage:form-identity", visitorToken: "rotated-bob", visitorChanged: true },
       "https://external.example",
     ),
   );

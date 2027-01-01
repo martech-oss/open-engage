@@ -177,6 +177,34 @@ describe("delivery recovery schema and claims", () => {
     });
   });
 
+  it("applies email suppression to emails only, and archiving to webhooks too", async () => {
+    const send = async (contactStatus: "active" | "archived") => {
+      const seeded = await seedSendableWebhook({ status: "queued", attempts: 0 });
+      const contactId = uuidv7();
+      const at = "2026-08-20T00:00:00.000Z";
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO contacts (id, workspace_id, email, status, created_at, updated_at) VALUES (?, ?, 'stopped@example.com', ?, ?, ?)",
+        ).bind(contactId, seeded.workspaceId, contactStatus, at, at),
+        env.DB.prepare(
+          "INSERT INTO suppressions (id, workspace_id, email, reason, created_at) VALUES (?, ?, 'stopped@example.com', 'global_unsubscribe', ?)",
+        ).bind(uuidv7(), seeded.workspaceId, at),
+        env.DB.prepare(
+          "UPDATE deliveries SET contact_id = ?, recipient = 'stopped@example.com', purpose = 'marketing' WHERE id = ?",
+        ).bind(contactId, seeded.deliveryId),
+      ]);
+      await processDelivery(seeded.deliveryId, runtimeWithQueues());
+      return readDelivery(seeded.deliveryId);
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200 })),
+    );
+
+    await expect(send("active")).resolves.toMatchObject({ status: "accepted" });
+    await expect(send("archived")).resolves.toMatchObject({ status: "suppressed" });
+  });
+
   it("leaves provider-success database ambiguity in sending for stale recovery", async () => {
     const seeded = await seedSendableWebhook({ status: "queued", attempts: 0 });
     vi.stubGlobal(

@@ -21,6 +21,8 @@ export const createFormProcedure = authed.website.createForm.handler(
         return { id: outcome.id };
       case "turnstile_not_configured":
         throw errors.TURNSTILE_NOT_CONFIGURED();
+      case "invalid_domain":
+        throw errors.INVALID_DOMAIN();
       case "variable_invalid":
         throw errors.FORM_VARIABLE_INVALID({ cause: outcome.cause });
       case "slug_taken":
@@ -44,6 +46,8 @@ export const updateFormProcedure = authed.website.updateForm.handler(
         throw errors.FORM_NOT_FOUND();
       case "turnstile_not_configured":
         throw errors.TURNSTILE_NOT_CONFIGURED();
+      case "invalid_domain":
+        throw errors.INVALID_DOMAIN();
       case "variable_invalid":
         throw errors.FORM_VARIABLE_INVALID({ cause: outcome.cause });
       case "slug_taken":

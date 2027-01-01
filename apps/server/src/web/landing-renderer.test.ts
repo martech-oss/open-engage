@@ -47,4 +47,15 @@ describe("landing page rendering", () => {
     });
     expect(html).toContain("visitorToken:previous||undefined");
   });
+
+  it("counts one view per visit and reloads only for another visitor", async () => {
+    const html = await renderLandingPage(emptyLandingPageDocument(), {
+      ...baseOptions,
+      imageUrls: {},
+      resolved: true,
+      visitorToken: "token",
+    });
+    expect(html).toContain("if(!window.openengageViewed)");
+    expect(html).toContain("if(message.data.visitorChanged!==true)");
+  });
 });

@@ -2,7 +2,7 @@ export function originAllowed(origin: string, allowedDomains: string[]): boolean
   try {
     const hostname = new URL(origin).hostname.toLowerCase();
     return allowedDomains.some((domain) => {
-      const allowed = domain.toLowerCase();
+      const allowed = normalizeDomain(domain);
       return hostname === allowed || hostname.endsWith(`.${allowed}`);
     });
   } catch {

@@ -180,7 +180,9 @@ export function registerPublicFormRoutes(publicApp: Hono<AppEnvironment>): void 
             data: {
               accepted: true,
               duplicate: true,
-              ...(result.visitorToken ? { visitorToken: result.visitorToken } : {}),
+              ...(result.visitorToken
+                ? { visitorToken: result.visitorToken, visitorChanged: result.visitorChanged }
+                : {}),
             },
           },
           202,
@@ -230,7 +232,9 @@ export function registerPublicFormRoutes(publicApp: Hono<AppEnvironment>): void 
         data: {
           accepted: true,
           message: result.successMessage,
-          ...(result.visitorToken ? { visitorToken: result.visitorToken } : {}),
+          ...(result.visitorToken
+            ? { visitorToken: result.visitorToken, visitorChanged: result.visitorChanged }
+            : {}),
         },
       },
       202,

@@ -36,6 +36,9 @@ const redirectNotFound = notFound("REDIRECT_NOT_FOUND", "リンクが見つか�
 const redirectSlugTaken = {
   REDIRECT_SLUG_TAKEN: { message: "同じスラッグのリンクが既に存在します" },
 } as const;
+const invalidDomain = {
+  INVALID_DOMAIN: { message: "有効なドメインを入力してください" },
+};
 const turnstileNotConfigured = {
   TURNSTILE_NOT_CONFIGURED: {
     message: "Turnstileを有効にするにはサイトキーとシークレットが必要です",
@@ -131,6 +134,7 @@ export const websiteContract = {
     .errors({
       ...authedErrors,
       ...turnstileNotConfigured,
+      ...invalidDomain,
       FORM_VARIABLE_INVALID: {
         message: "変数のProject、型、値、参照を確認してください",
       },
@@ -143,6 +147,7 @@ export const websiteContract = {
     .errors({
       ...notFound("FORM_NOT_FOUND", "フォームが見つかりません"),
       ...turnstileNotConfigured,
+      ...invalidDomain,
       FORM_VARIABLE_INVALID: {
         message: "変数のProject、型、値、参照を確認してください",
       },
@@ -237,7 +242,7 @@ export const websiteContract = {
     .meta(openapi({ method: "PUT", path: "/website/tracking" }))
     .errors({
       ...authedErrors,
-      INVALID_DOMAIN: { message: "有効なドメインを入力してください" },
+      ...invalidDomain,
       TRACKING_DOMAIN_REQUIRED: {
         message: "トラッキングを有効にするには許可ドメインが必要です",
       },

@@ -103,7 +103,16 @@ export const signupFormWriteSchema = z.object({
   name: z.string().trim().min(1).max(191),
   slug: normalizedSlugSchema("signup-form"),
   status: publishStatusSchema.default("draft"),
-  definition: signupFormDefinitionSchema,
+  // Checked on write only, so forms saved before the rule can still be read.
+  definition: signupFormDefinitionSchema.superRefine((definition, context) => {
+    for (const [index, field] of (definition.fields ?? []).entries())
+      if (field.type === "select" && !field.options?.length)
+        context.addIssue({
+          code: "custom",
+          message: "選択肢を1件以上入力してください",
+          path: ["fields", index, "options"],
+        });
+  }),
   variableProjectId: z.string().min(1).nullable().optional(),
   allowedDomains: z.array(z.string()).default([]),
   turnstileEnabled: z.boolean().default(true),

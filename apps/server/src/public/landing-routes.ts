@@ -19,7 +19,7 @@ import {
   measurementSource,
   verifyMeasurementContext,
 } from "../web/measurement-service";
-import { selectLandingOptimization } from "../web/optimization-service";
+import { publishedDynamicContents, selectLandingOptimization } from "../web/optimization-service";
 import { VisitorIdentityService } from "../web/visitor-identity-service";
 import { safeJson } from "./http";
 
@@ -65,6 +65,9 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
       },
     );
     const dynamic = await new OptimizationRepository(database, page).dynamic(page.id);
+    // The page's meta policy restricts everything else. The app-wide default
+    // would also apply and block the inline consent and measurement script.
+    context.header("Content-Security-Policy", "frame-ancestors 'none'");
     return context.html(
       await renderLandingPage(version.publishedDocument ?? version.document, {
         origin,
@@ -79,8 +82,9 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
           origin,
           false,
         ),
-        dynamicContents: Object.fromEntries(
-          dynamic.map((content) => [content.slotId, content.fallbackHtml]),
+        dynamicContents: publishedDynamicContents(
+          Object.fromEntries(dynamic.map((content) => [content.slotId, content.fallbackHtml])),
+          version.variableSnapshot,
         ),
         preview: false,
       }),
@@ -149,7 +153,10 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
         origin,
         false,
       ),
-      dynamicContents: selection.dynamicContents,
+      dynamicContents: publishedDynamicContents(
+        selection.dynamicContents,
+        version.variableSnapshot,
+      ),
       preview: false,
       resolved: true,
       visitorToken,

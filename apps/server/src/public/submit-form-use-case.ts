@@ -33,7 +33,7 @@ export type SubmitPublicFormResult =
   | { kind: "invalid_payload" }
   | { kind: "honeypot" }
   | { kind: "idempotency_key_required" }
-  | { kind: "duplicate"; visitorToken?: string }
+  | { kind: "duplicate"; visitorToken?: string; visitorChanged?: boolean }
   | { kind: "idempotency_conflict" }
   | { kind: "invalid_form_fields"; fields: Array<{ field: string; reason: string }> }
   | { kind: "turnstile_failed" }
@@ -44,6 +44,8 @@ export type SubmitPublicFormResult =
       successMessage: string;
       eventIds: [string, string];
       visitorToken?: string;
+      /** The token names another visitor than the one the browser submitted as. */
+      visitorChanged?: boolean;
       visitorId?: string;
       contactId: string;
     };
@@ -116,7 +118,10 @@ export class SubmitPublicFormUseCase {
       return {
         kind: "duplicate",
         ...(body["consent"] === true && proven && prior.visitorId
-          ? { visitorToken: await identity.token(form.workspaceId, prior.visitorId) }
+          ? {
+              visitorToken: await identity.token(form.workspaceId, prior.visitorId),
+              visitorChanged: prior.visitorId !== originalVisitor.id,
+            }
           : {}),
       };
     };
@@ -228,7 +233,9 @@ export class SubmitPublicFormUseCase {
     return {
       kind: "accepted",
       contactId: outcome.contactId,
-      ...(visitorToken ? { visitorToken } : {}),
+      ...(visitorToken
+        ? { visitorToken, visitorChanged: outcome.visitorId !== originalVisitor?.id }
+        : {}),
       // Only a browser now bound to the contact has history worth attaching.
       ...(visitorToken && outcome.bound ? { visitorId: outcome.visitorId! } : {}),
       workspaceId: form.workspaceId,

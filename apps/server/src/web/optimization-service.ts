@@ -1,4 +1,5 @@
-import { chooseExperimentVariant } from "@openengage/core/web";
+import type { VariableSnapshot } from "@openengage/core/projects";
+import { chooseExperimentVariant, resolveDynamicContentHtml } from "@openengage/core/web";
 import type { OpenEngageDatabase } from "@openengage/database/client";
 import { OptimizationRepository, type ExposureIdentity } from "@openengage/database/web";
 
@@ -61,6 +62,27 @@ export async function selectLandingOptimization(
   );
   return { ...selected, dynamicContents };
 }
+
+/**
+ * Fills saved slot content with the variables the page was published with. A
+ * slot whose variables that version does not have keeps the page's own fallback.
+ */
+export function publishedDynamicContents(
+  contents: Record<string, string>,
+  snapshot: VariableSnapshot | null,
+): Record<string, string> {
+  const variables = snapshot ?? { schemaVersion: 1 as const, projectId: null, values: [] };
+  return Object.fromEntries(
+    Object.entries(contents).flatMap(([slotId, html]) => {
+      try {
+        return [[slotId, resolveDynamicContentHtml(html, variables)]];
+      } catch {
+        return [];
+      }
+    }),
+  );
+}
+
 export async function recordLandingExperimentExposure(
   database: OpenEngageDatabase,
   input: ExposureIdentity & { workspaceId: string },

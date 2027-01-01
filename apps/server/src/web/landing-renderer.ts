@@ -90,9 +90,12 @@ export async function renderLandingPage(
     document.getElementById("oe-consent-accept")?.addEventListener("click",resolve);
     document.getElementById("oe-consent-decline")?.addEventListener("click",()=>document.getElementById("oe-consent")?.remove());
     document.addEventListener("click",eventObject=>{const link=eventObject.target.closest?.("[data-oe-cta]");if(link)event("cta_clicked",link.getAttribute("data-oe-cta"));});
-    window.addEventListener("message",message=>{if(message.origin!==config.origin||message.data?.type!=="openengage:form-identity"||!active)return;const known=[...document.querySelectorAll("iframe")].some(frame=>frame.contentWindow===message.source);if(!known||typeof message.data.visitorToken!=="string")return;token=message.data.visitorToken;try{localStorage.setItem(key,token)}catch{}active=false;void resolve();});
+    window.addEventListener("message",message=>{if(message.origin!==config.origin||message.data?.type!=="openengage:form-identity"||!active)return;const known=[...document.querySelectorAll("iframe")].some(frame=>frame.contentWindow===message.source);if(!known||typeof message.data.visitorToken!=="string")return;token=message.data.visitorToken;try{localStorage.setItem(key,token)}catch{}
+      // Same visitor: keep the page, and the form's thank-you message, as it is.
+      if(message.data.visitorChanged!==true){stampRedirects();return;}active=false;void resolve();});
     stampRedirects();
-    if(active){event("page_viewed");}else{try{if(localStorage.getItem(consentKey)==="true")void resolve()}catch{}}
+    // The window outlives the rewrite in resolve(), so one visit counts one view.
+    if(active){if(!window.openengageViewed){window.openengageViewed=true;event("page_viewed");}}else{try{if(localStorage.getItem(consentKey)==="true")void resolve()}catch{}}
   })();</script>`;
   const consent = options.preview
     ? ""
