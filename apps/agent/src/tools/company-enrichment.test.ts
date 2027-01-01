@@ -75,6 +75,7 @@ function browserWith(
   const context = {
     route: vi.fn<InspectionContext["route"]>().mockImplementation(async (_url, routeHandler) => {
       handler = routeHandler as (route: Route) => Promise<void>;
+      return { dispose: async () => {}, [Symbol.asyncDispose]: async () => {} };
     }),
     routeWebSocket: vi.fn<InspectionContext["routeWebSocket"]>().mockResolvedValue(undefined),
     newPage: vi.fn<InspectionContext["newPage"]>().mockResolvedValue({

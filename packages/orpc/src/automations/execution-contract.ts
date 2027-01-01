@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -10,18 +11,18 @@ import {
 import { authedErrors, workspaceErrors } from "../shared/errors";
 import { ackSchema, idInput } from "../shared/schemas";
 const notFound = {
-  AUTOMATION_EXECUTION_NOT_FOUND: { status: 404, message: "実行履歴が見つかりません" },
+  AUTOMATION_EXECUTION_NOT_FOUND: { message: "実行履歴が見つかりません" },
 } as const;
 const commandErrors = {
   ...authedErrors,
   ...notFound,
-  INVALID_AUTOMATION_RUN: { status: 422, message: "バッチを開始できません" },
+  INVALID_AUTOMATION_RUN: { message: "バッチを開始できません" },
 } as const;
 const runInput = z.object({ id: z.string().min(1), runId: z.string().min(1) });
 const enrollmentInput = z.object({ id: z.string().min(1), enrollmentId: z.string().min(1) });
 export const automationExecutionContract = {
   listEnrollments: oc
-    .route({ method: "GET", path: "/automations/{id}/enrollments" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/enrollments" }))
     .errors(workspaceErrors)
     .input(idInput)
     .output(
@@ -39,7 +40,7 @@ export const automationExecutionContract = {
       ),
     ),
   executionOptions: oc
-    .route({ method: "GET", path: "/automations/execution-options" })
+    .meta(openapi({ method: "GET", path: "/automations/execution-options" }))
     .errors(workspaceErrors)
     .output(
       z.object({
@@ -55,7 +56,7 @@ export const automationExecutionContract = {
       }),
     ),
   previewRun: oc
-    .route({ method: "POST", path: "/automations/{id}/runs/preview" })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/runs/preview" }))
     .errors(commandErrors)
     .input(idInput)
     .output(
@@ -66,7 +67,7 @@ export const automationExecutionContract = {
       }),
     ),
   startRun: oc
-    .route({ method: "POST", path: "/automations/{id}/runs", successStatus: 202 })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/runs", successStatus: 202 }))
     .errors(commandErrors)
     .input(
       z.object({
@@ -77,27 +78,27 @@ export const automationExecutionContract = {
     )
     .output(automationRunSchema),
   listRuns: oc
-    .route({ method: "GET", path: "/automations/{id}/runs" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/runs" }))
     .errors(workspaceErrors)
     .input(idInput)
     .output(z.array(automationRunSchema)),
   runDetail: oc
-    .route({ method: "GET", path: "/automations/{id}/runs/{runId}" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/runs/{runId}" }))
     .errors({ ...workspaceErrors, ...notFound })
     .input(runInput.extend({ cursor: z.string().optional() }))
     .output(automationRunDetailSchema),
   cancelRun: oc
-    .route({ method: "POST", path: "/automations/{id}/runs/{runId}/cancel" })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/runs/{runId}/cancel" }))
     .errors(commandErrors)
     .input(runInput)
     .output(ackSchema),
   enrollmentDetail: oc
-    .route({ method: "GET", path: "/automations/{id}/enrollments/{enrollmentId}" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/enrollments/{enrollmentId}" }))
     .errors({ ...workspaceErrors, ...notFound })
     .input(enrollmentInput)
     .output(automationEnrollmentDetailSchema),
   cancelEnrollment: oc
-    .route({ method: "POST", path: "/automations/{id}/enrollments/{enrollmentId}/cancel" })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/enrollments/{enrollmentId}/cancel" }))
     .errors(commandErrors)
     .input(enrollmentInput)
     .output(ackSchema),

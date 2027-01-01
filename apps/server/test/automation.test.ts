@@ -1,4 +1,4 @@
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import type { contract } from "@openengage/orpc";
 import { enrollInactiveContacts } from "../src/automations/enrollment";
 import { seedWorkspaceClient } from "./factory";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = RouterContractClient<typeof contract>;
 
 describe("Automation flows", () => {
   it("enrolls a newly created contact into a published welcome flow", async () => {

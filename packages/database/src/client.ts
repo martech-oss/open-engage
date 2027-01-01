@@ -12,7 +12,7 @@ export type DatabaseSource = D1Database | OpenEngageDatabase;
  * All access goes through `orm`: the Drizzle query builder, or `sql` tagged
  * templates with `${table.column}` interpolation for the handful of queries
  * the builder can't express (see the repository classes under
- * packages/database/src/*​/*.ts). `first` accepts a proper drizzle `SQL`
+ * packages/database/src/<domain>/*.ts). `first` accepts a proper drizzle `SQL`
  * object, never a string - apps/server/src makes no raw `.prepare(`
  * calls of its own (enforced by scripts/architecture/rules.mjs).
  */

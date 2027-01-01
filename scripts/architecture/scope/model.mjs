@@ -23,7 +23,7 @@ import {
   isThrowStatement,
   isVariableDeclaration,
   isVariableStatement,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import {
   classMemberName,

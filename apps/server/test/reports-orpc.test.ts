@@ -58,10 +58,10 @@ describe("reports over oRPC", () => {
 
     await expect(
       client.reports.contacts({ from: "2024-01-01", to: "2024-01-31" }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    ).rejects.toMatchObject({ code: "FORBIDDEN", cause: { response: { status: 403 } } });
     await expect(
       client.reports.overview({ from: "2024-01-01", to: "2024-01-31" }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    ).rejects.toMatchObject({ code: "FORBIDDEN", cause: { response: { status: 403 } } });
     await expect(client.dashboard.get()).resolves.toMatchObject({ timezone: "UTC" });
   });
 });

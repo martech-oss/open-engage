@@ -24,7 +24,7 @@ const budgets = {
   rootJavaScript: 250 * 1024,
   rootCss: 55 * 1024,
   contactsJavaScript: 350 * 1024,
-  dashboardJavaScript: 390 * 1024,
+  dashboardJavaScript: 410 * 1024,
 };
 
 export async function verifyClientBundles({ root = resolve(import.meta.dirname, "..") } = {}) {

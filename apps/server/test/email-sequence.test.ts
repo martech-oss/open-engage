@@ -119,7 +119,7 @@ describe("Email sequence drafts", () => {
 
     await expect(client.automations.applySequence(proposal)).rejects.toMatchObject({
       code: "SEQUENCE_CONFLICT",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
   });
 
@@ -139,7 +139,7 @@ describe("Email sequence drafts", () => {
 
     await expect(second.client.automations.applySequence(proposal)).rejects.toMatchObject({
       code: "INVALID_SEQUENCE",
-      status: 422,
+      cause: { response: { status: 422 } },
     });
     const counts = await env.DB.prepare(
       `SELECT

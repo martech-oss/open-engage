@@ -375,10 +375,10 @@ describe("OpenEngage Worker", () => {
     await expect(client.contacts.archive({ id: contact.id })).resolves.toEqual({ ok: true });
     await expect(
       client.contacts.update({ id: contact.id, firstName: "Blocked" }),
-    ).rejects.toMatchObject({ code: "CONTACT_ARCHIVED", status: 409 });
+    ).rejects.toMatchObject({ code: "CONTACT_ARCHIVED", cause: { response: { status: 409 } } });
     await expect(
       client.contacts.removeTag({ contactId: contact.id, resourceId: tag.id }),
-    ).rejects.toMatchObject({ code: "RELATION_REJECTED", status: 409 });
+    ).rejects.toMatchObject({ code: "RELATION_REJECTED", cause: { response: { status: 409 } } });
     await expect(client.contacts.restore({ id: contact.id })).resolves.toEqual({ ok: true });
     await expect(
       client.contacts.removeTag({ contactId: contact.id, resourceId: tag.id }),

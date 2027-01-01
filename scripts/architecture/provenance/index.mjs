@@ -19,7 +19,7 @@ import {
   isSpreadAssignment,
   isSpreadElement,
   isYieldExpression,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import {
   classMemberName,

@@ -381,12 +381,9 @@ it("pins shared forms to their own Project variables, independent of embedding P
   );
   expect(published?.publishedDocument?.title).toBe("LP value");
   expect(published?.publishedDocument?.forms[0]?.successMessage).toBe("Shared form value");
-  const pinned = await new (
-    await import("@openengage/database/web")
-  ).PublicLandingRepository(env.DB).pinnedForm(
-    workspaceId,
-    published!.formBindings[0]!.formVersionId,
-  );
+  const pinned = await new (await import("@openengage/database/web")).PublicLandingRepository(
+    env.DB,
+  ).pinnedForm(workspaceId, published!.formBindings[0]!.formVersionId);
   expect(pinned?.successMessage).toBe("Shared form value");
   await vars.save({
     projectId: source.id,

@@ -1,6 +1,6 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { makeSignature } from "better-auth/crypto";
 import { exports } from "cloudflare:workers";
 
@@ -138,11 +138,12 @@ export async function seedWorkspaceContext(
 /** Typed oRPC client for a seeded fixture, driven through the worker's fetch handler. */
 export function createFixtureClient(fixture: {
   token: string;
-}): ContractRouterClient<typeof contract> {
+}): RouterContractClient<typeof contract> {
   const link = new RPCLink({
-    url: "http://localhost:8787/api/rpc",
+    origin: "http://localhost:8787",
+    url: "/api/rpc",
     headers: { authorization: `Bearer ${fixture.token}` },
-    fetch: (request) => exports.default.fetch(request),
+    fetch: (url, init) => exports.default.fetch(new Request(url, init)),
   });
   return createORPCClient(link);
 }
@@ -150,7 +151,7 @@ export function createFixtureClient(fixture: {
 export async function createSessionFixtureClient(
   db: D1Database,
   fixture: Pick<WorkspaceFixture, "workspaceId" | "userId">,
-): Promise<{ cookie: string; client: ContractRouterClient<typeof contract> }> {
+): Promise<{ cookie: string; client: RouterContractClient<typeof contract> }> {
   const token = randomIdentifier(48);
   const now = new Date();
   await createDatabase(db)
@@ -167,9 +168,10 @@ export async function createSessionFixtureClient(
   const signature = await makeSignature(token, "test-better-auth-secret-at-least-32-characters");
   const cookie = `__Secure-openengage.session_token=${token}.${signature}`;
   const link = new RPCLink({
-    url: "http://localhost:8787/api/rpc",
+    origin: "http://localhost:8787",
+    url: "/api/rpc",
     headers: { cookie },
-    fetch: (request) => exports.default.fetch(request),
+    fetch: (url, init) => exports.default.fetch(new Request(url, init)),
   });
   return { cookie, client: createORPCClient(link) };
 }
@@ -178,7 +180,7 @@ export async function createSessionFixtureClient(
 export async function seedWorkspaceClient(
   db: D1Database,
   options: SeedWorkspaceOptions = {},
-): Promise<WorkspaceFixture & { client: ContractRouterClient<typeof contract> }> {
+): Promise<WorkspaceFixture & { client: RouterContractClient<typeof contract> }> {
   const fixture = await seedWorkspace(db, options);
   return { ...fixture, client: createFixtureClient(fixture) };
 }

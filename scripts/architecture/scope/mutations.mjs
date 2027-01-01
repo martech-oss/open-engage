@@ -6,7 +6,7 @@ import {
   isPropertyAssignment,
   isShorthandPropertyAssignment,
   isSpreadAssignment,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import {
   classMemberName,

@@ -14,7 +14,7 @@ import {
   isReturnStatement,
   isSpreadElement,
   isYieldExpression,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import { classMemberName, isFunctionNode, unwrapTransparentExpression } from "../syntax-utils.mjs";
 import { createContext, effectiveDefinitions, valueFact, addProvenance } from "./values.mjs";

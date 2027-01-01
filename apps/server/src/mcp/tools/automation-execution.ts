@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ORPCError } from "@orpc/server";
 import * as z from "zod";
 
-import { automationsContract } from "@openengage/orpc";
+import { automationsContract, inputSchemaOf } from "@openengage/orpc";
 
 import { hasWorkspaceRole } from "../../auth/authorization";
 import { registerRpcTool } from "../rpc-tool";
@@ -29,7 +29,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "preview_automation_run",
     "Preview the published batch audience count and sample without starting it. Use prepare_automation_run to request user confirmation.",
-    contract.previewRun["~orpc"].inputSchema,
+    inputSchemaOf(contract.previewRun),
     api.previewRun,
     read,
   );
@@ -37,7 +37,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "prepare_automation_run",
     "Prepare, but do not start, a published batch. Show the audience and delivery warning to the user and obtain explicit confirmation before starting. The single-use token expires in five minutes.",
-    contract.previewRun["~orpc"].inputSchema,
+    inputSchemaOf(contract.previewRun),
     async ({ id }) => {
       const preview = await api.previewRun({ id });
       const confirmation = await createAutomationRunConfirmation(
@@ -84,7 +84,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "list_automation_runs",
     "List batch run history and enrollment/flow progress.",
-    contract.listRuns["~orpc"].inputSchema,
+    inputSchemaOf(contract.listRuns),
     api.listRuns,
     read,
   );
@@ -92,7 +92,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "get_automation_run",
     "Read a run and its paginated frozen target ledger, including failures and enrollment/flow status.",
-    contract.runDetail["~orpc"].inputSchema,
+    inputSchemaOf(contract.runDetail),
     api.runDetail,
     read,
   );
@@ -100,7 +100,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "cancel_automation_run",
     "Cancel a batch run and its active enrollments and descendants.",
-    contract.cancelRun["~orpc"].inputSchema,
+    inputSchemaOf(contract.cancelRun),
     api.cancelRun,
     { destructive: true, idempotent: true },
   );
@@ -108,7 +108,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "list_automation_enrollments",
     "List automation enrollment history, parent job links and the latest failure.",
-    contract.listEnrollments["~orpc"].inputSchema,
+    inputSchemaOf(contract.listEnrollments),
     api.listEnrollments,
     read,
   );
@@ -116,7 +116,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "get_automation_enrollment",
     "Read an enrollment's jobs and parent/child execution history.",
-    contract.enrollmentDetail["~orpc"].inputSchema,
+    inputSchemaOf(contract.enrollmentDetail),
     api.enrollmentDetail,
     read,
   );
@@ -124,12 +124,12 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "cancel_automation_enrollment",
     "Cancel an enrollment and its callable descendants.",
-    contract.cancelEnrollment["~orpc"].inputSchema,
+    inputSchemaOf(contract.cancelEnrollment),
     api.cancelEnrollment,
     { destructive: true, idempotent: true },
   );
 
-  const createSchema = contract.create["~orpc"].inputSchema!;
+  const createSchema = inputSchemaOf(contract.create);
   // MCP discovery requires an object. The contract is graph AND (brief reference
   // OR no brief); advertise the optional reference fields from the contract and
   // retain the original intersection for validation in registerRpcTool and oRPC.
@@ -148,7 +148,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "get_automation_definition",
     "Read the complete editable automation graph and public API draft metadata using id.",
-    contract.getDraft["~orpc"].inputSchema,
+    inputSchemaOf(contract.getDraft),
     api.getDraft,
     read,
   );
@@ -156,14 +156,14 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "save_automation_draft",
     "Save an automation graph including schedule, audience, reentry, variables and callable configuration. Publish to apply changes.",
-    contract.saveDraft["~orpc"].inputSchema,
+    inputSchemaOf(contract.saveDraft),
     api.saveDraft,
   );
   registerRpcTool(
     server,
     "publish_automation",
     "Publish the draft and pin its variable and callable dependency versions. Publication can activate execution and delivery.",
-    contract.publish["~orpc"].inputSchema,
+    inputSchemaOf(contract.publish),
     api.publish,
     { openWorld: true },
   );
@@ -171,7 +171,7 @@ export function registerAutomationExecutionTools(server: McpServer, context: Mcp
     server,
     "set_automation_status",
     "Activate or pause a published automation. Activation can trigger delivery.",
-    contract.setStatus["~orpc"].inputSchema,
+    inputSchemaOf(contract.setStatus),
     api.setStatus,
     { idempotent: true, openWorld: true },
   );

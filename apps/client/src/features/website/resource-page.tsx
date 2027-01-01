@@ -1,3 +1,4 @@
+import type { RowData } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -12,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
  * DataTable, an editor dialog) around genuinely different columns/summary/
  * editor content — this factors out only the shell, not the differences.
  */
-export function WebsiteResourceListPage<Row>({
+export function WebsiteResourceListPage<Row extends RowData>({
   title,
   createLabel,
   onCreateClick,

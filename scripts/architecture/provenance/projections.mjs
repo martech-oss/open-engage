@@ -10,7 +10,7 @@ import {
   isShorthandPropertyAssignment,
   isSpreadAssignment,
   isSpreadElement,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import { classMemberName, unwrapTransparentExpression } from "../syntax-utils.mjs";
 import {

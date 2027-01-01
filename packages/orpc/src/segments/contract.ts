@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import { contactSchema } from "@openengage/core/contacts";
@@ -24,7 +25,7 @@ import { ackSchema, idInput } from "../shared/schemas";
 
 export const segmentsContract = {
   list: oc
-    .route({ method: "GET", path: "/segments" })
+    .meta(openapi({ method: "GET", path: "/segments" }))
     .errors(workspaceErrors)
     .input(
       z
@@ -35,24 +36,24 @@ export const segmentsContract = {
     )
     .output(z.array(segmentRowSchema)),
   options: oc
-    .route({ method: "GET", path: "/segments/options" })
+    .meta(openapi({ method: "GET", path: "/segments/options" }))
     .errors(workspaceErrors)
     .output(segmentGenerationCatalogSchema),
   get: oc
-    .route({ method: "GET", path: "/segments/{id}" })
+    .meta(openapi({ method: "GET", path: "/segments/{id}" }))
     .errors({
       ...workspaceErrors,
-      SEGMENT_NOT_FOUND: { status: 404, message: "セグメントが見つかりません" },
+      SEGMENT_NOT_FOUND: { message: "セグメントが見つかりません" },
     })
     .input(idInput)
     .output(segmentRowSchema),
   create: oc
-    .route({ method: "POST", path: "/segments", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/segments", successStatus: 201 }))
     .errors({
       ...authedErrors,
-      FILTER_REQUIRED: { status: 422, message: "動的セグメントには条件が必要です" },
-      SEGMENT_CONFLICT: { status: 409, message: "同じslugのセグメントが既に存在します" },
-      INVALID_SEGMENT_FILTER: { status: 422, message: "セグメント条件が無効です" },
+      FILTER_REQUIRED: { message: "動的セグメントには条件が必要です" },
+      SEGMENT_CONFLICT: { message: "同じslugのセグメントが既に存在します" },
+      INVALID_SEGMENT_FILTER: { message: "セグメント条件が無効です" },
       ...briefContextErrors,
     })
     .input(
@@ -84,22 +85,23 @@ export const segmentsContract = {
       }),
     ),
   update: oc
-    .route({ method: "PATCH", path: "/segments/{id}" })
+    .meta(openapi({ method: "PATCH", path: "/segments/{id}" }))
     .errors({
       ...authedErrors,
-      SEGMENT_NOT_FOUND: { status: 404, message: "セグメントが見つかりません" },
-      SEGMENT_CONFLICT: { status: 409, message: "同じslugのセグメントが既に存在します" },
-      INVALID_SEGMENT_FILTER: { status: 422, message: "セグメント条件が無効です" },
+      SEGMENT_NOT_FOUND: { message: "セグメントが見つかりません" },
+      SEGMENT_CONFLICT: { message: "同じslugのセグメントが既に存在します" },
+      INVALID_SEGMENT_FILTER: { message: "セグメント条件が無効です" },
     })
     .input(segmentDefinitionSchema.extend({ id: z.string().min(1) }))
     .output(z.object({ filterVersion: z.number().int().positive() })),
   validate: oc
-    .route({ method: "POST", path: "/segments/validate" })
+    .meta(openapi({ method: "POST", path: "/segments/validate" }))
     .errors(authedErrors)
-    .input(z.object({ filter: z.unknown() }))
+    // An absent filter is an invalid one to report, not a malformed request.
+    .input(z.object({ filter: z.unknown().optional() }))
     .output(segmentValidationResultSchema),
   generate: oc
-    .route({ method: "POST", path: "/segments/generate" })
+    .meta(openapi({ method: "POST", path: "/segments/generate" }))
     .errors({
       ...authedErrors,
       ...aiGenerationErrors("AIが有効なセグメントを生成できませんでした"),
@@ -108,18 +110,18 @@ export const segmentsContract = {
     .input(generateSegmentInputSchema)
     .output(segmentGenerationResultSchema),
   refresh: oc
-    .route({ method: "POST", path: "/segments/{id}/refresh" })
+    .meta(openapi({ method: "POST", path: "/segments/{id}/refresh" }))
     .errors({
       ...authedErrors,
-      SEGMENT_NOT_FOUND: { status: 404, message: "セグメントが見つかりません" },
+      SEGMENT_NOT_FOUND: { message: "セグメントが見つかりません" },
     })
     .input(idInput)
     .output(ackSchema),
   preview: oc
-    .route({ method: "POST", path: "/segments/preview" })
+    .meta(openapi({ method: "POST", path: "/segments/preview" }))
     .errors({
       ...authedErrors,
-      INVALID_SEGMENT_FILTER: { status: 422, message: "セグメント条件が無効です" },
+      INVALID_SEGMENT_FILTER: { message: "セグメント条件が無効です" },
     })
     .input(z.object({ filter: segmentFilterSchema }))
     .output(

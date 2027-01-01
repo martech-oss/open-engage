@@ -167,7 +167,7 @@ void test("rejects contacts and dashboard closures over their gzip budgets", asy
   const dashboardRoot = await fixture(t, (_manifest, assets) => {
     assets["dashboard.js"] = noisyText(630 * 1024);
   });
-  await assert.rejects(() => verifyClientBundles({ root: dashboardRoot }), /dashboard.*390 KB/i);
+  await assert.rejects(() => verifyClientBundles({ root: dashboardRoot }), /dashboard.*410 KB/i);
 });
 
 void test("rejects a root closure that reaches the vendor-zod chunk", async (t) => {

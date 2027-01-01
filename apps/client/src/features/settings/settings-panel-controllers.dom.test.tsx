@@ -73,7 +73,11 @@ describe("useBrandPanelController", () => {
 describe("useTwoFactorController", () => {
   it("advances from setup to verified after Better Auth succeeds", async () => {
     doubles.enable.mockResolvedValue({
-      data: { totpURI: "otpauth://totp/OpenEngage", backupCodes: ["backup-1"] },
+      data: {
+        method: "totp",
+        totpURI: "otpauth://totp/OpenEngage",
+        backupCodes: ["backup-1"],
+      },
       error: null,
     });
     doubles.verify.mockResolvedValue({ data: { status: true }, error: null });

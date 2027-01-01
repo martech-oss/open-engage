@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -27,89 +28,89 @@ import {
 import { authedErrors, workspaceErrors } from "../shared/errors";
 import { ackSchema, idInput } from "../shared/schemas";
 
-const dealNotFound = { DEAL_NOT_FOUND: { status: 404, message: "商談が見つかりません" } } as const;
+const dealNotFound = { DEAL_NOT_FOUND: { message: "商談が見つかりません" } } as const;
 const taskNotFound = {
-  DEAL_TASK_NOT_FOUND: { status: 404, message: "タスクが見つかりません" },
+  DEAL_TASK_NOT_FOUND: { message: "タスクが見つかりません" },
 } as const;
 // The route reports a specific reason per bad reference, so the message is
 // supplied at throw time rather than fixed here.
 const badReference = {
-  INVALID_DEAL_REFERENCE: { status: 422, message: "参照先が見つかりません" },
+  INVALID_DEAL_REFERENCE: { message: "参照先が見つかりません" },
 } as const;
 const badStage = {
-  INVALID_DEAL_STAGE: { status: 422, message: "移動先ステージがパイプラインに存在しません" },
+  INVALID_DEAL_STAGE: { message: "移動先ステージがパイプラインに存在しません" },
 } as const;
 const base = authedErrors;
 
 export const dealsContract = {
   salesMembers: oc
-    .route({ method: "GET", path: "/sales/members" })
+    .meta(openapi({ method: "GET", path: "/sales/members" }))
     .errors(workspaceErrors)
     .output(z.array(z.object({ id: z.string(), name: z.string(), email: z.string() }))),
   handoff: oc
-    .route({ method: "POST", path: "/sales/handoff" })
+    .meta(openapi({ method: "POST", path: "/sales/handoff" }))
     .errors({ ...base, ...badReference })
     .input(salesHandoffSchema)
     .output(salesHandoffResultSchema),
   assignmentGroups: oc
-    .route({ method: "GET", path: "/sales/groups" })
+    .meta(openapi({ method: "GET", path: "/sales/groups" }))
     .errors(workspaceErrors)
     .output(z.array(assignmentGroupSchema)),
   saveAssignmentGroup: oc
-    .route({ method: "POST", path: "/sales/groups" })
+    .meta(openapi({ method: "POST", path: "/sales/groups" }))
     .errors({ ...base, ...badReference })
     .input(assignmentGroupWriteSchema)
     .output(assignmentGroupSchema),
   deleteAssignmentGroup: oc
-    .route({ method: "DELETE", path: "/sales/groups/{id}" })
+    .meta(openapi({ method: "DELETE", path: "/sales/groups/{id}" }))
     .errors(base)
     .input(idInput)
     .output(ackSchema),
   notifications: oc
-    .route({ method: "GET", path: "/sales/notifications" })
+    .meta(openapi({ method: "GET", path: "/sales/notifications" }))
     .errors(workspaceErrors)
     .input(z.object({}))
     .output(z.array(appNotificationSchema)),
   readNotification: oc
-    .route({ method: "POST", path: "/sales/notifications/{id}/read" })
+    .meta(openapi({ method: "POST", path: "/sales/notifications/{id}/read" }))
     .errors(base)
     .input(idInput)
     .output(ackSchema),
   contactTasks: oc
-    .route({ method: "GET", path: "/contacts/{contactId}/tasks" })
+    .meta(openapi({ method: "GET", path: "/contacts/{contactId}/tasks" }))
     .errors(workspaceErrors)
     .input(z.object({ contactId: z.string().min(1) }))
     .output(z.array(dealTaskSchema)),
   createContactTask: oc
-    .route({ method: "POST", path: "/tasks" })
+    .meta(openapi({ method: "POST", path: "/tasks" }))
     .errors({ ...base, ...badReference })
     .input(contactTaskCreateSchema)
     .output(dealTaskSchema),
   updateTaskResource: oc
-    .route({ method: "PATCH", path: "/tasks/{taskId}" })
+    .meta(openapi({ method: "PATCH", path: "/tasks/{taskId}" }))
     .errors({ ...base, ...taskNotFound, ...badReference })
     .input(dealTaskUpdateSchema.extend({ taskId: z.string().min(1) }))
     .output(dealTaskSchema),
   deleteTaskResource: oc
-    .route({ method: "DELETE", path: "/tasks/{taskId}" })
+    .meta(openapi({ method: "DELETE", path: "/tasks/{taskId}" }))
     .errors({ ...base, ...taskNotFound })
     .input(z.object({ taskId: z.string().min(1) }))
     .output(ackSchema),
   setTaskStatus: oc
-    .route({ method: "PATCH", path: "/tasks/{taskId}/status" })
+    .meta(openapi({ method: "PATCH", path: "/tasks/{taskId}/status" }))
     .errors({ ...base, ...taskNotFound })
     .input(z.object({ taskId: z.string().min(1), status: z.enum(["open", "completed"]) }))
     .output(dealTaskSchema),
 
   options: oc
-    .route({ method: "GET", path: "/deals/options" })
+    .meta(openapi({ method: "GET", path: "/deals/options" }))
     .errors(workspaceErrors)
     .output(dealOptionsSchema),
   list: oc
-    .route({ method: "GET", path: "/deals" })
+    .meta(openapi({ method: "GET", path: "/deals" }))
     .errors({
       ...workspaceErrors,
-      DEAL_PIPELINE_NOT_FOUND: { status: 404, message: "パイプラインが見つかりません" },
+      DEAL_PIPELINE_NOT_FOUND: { message: "パイプラインが見つかりません" },
     })
     .input(
       z.object({
@@ -120,7 +121,7 @@ export const dealsContract = {
     )
     .output(dealListDataSchema),
   listTasks: oc
-    .route({ method: "GET", path: "/deals/tasks" })
+    .meta(openapi({ method: "GET", path: "/deals/tasks" }))
     .errors(workspaceErrors)
     .input(
       z.object({
@@ -130,83 +131,80 @@ export const dealsContract = {
     )
     .output(z.array(dealTaskListItemSchema)),
   createPipeline: oc
-    .route({ method: "POST", path: "/deals/pipelines", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/deals/pipelines", successStatus: 201 }))
     .errors({
       ...base,
-      DEAL_PIPELINE_CONFLICT: { status: 409, message: "同名のパイプラインが既に存在します" },
+      DEAL_PIPELINE_CONFLICT: { message: "同名のパイプラインが既に存在します" },
     })
     .input(dealPipelineCreateSchema)
     .output(dealPipelineSchema),
   updatePipeline: oc
-    .route({ method: "PATCH", path: "/deals/pipelines/{id}" })
+    .meta(openapi({ method: "PATCH", path: "/deals/pipelines/{id}" }))
     .errors({
       ...base,
-      DEAL_PIPELINE_NOT_FOUND: { status: 404, message: "パイプラインが見つかりません" },
-      DEAL_PIPELINE_CONFLICT: { status: 409, message: "同名のパイプラインが既に存在します" },
+      DEAL_PIPELINE_NOT_FOUND: { message: "パイプラインが見つかりません" },
+      DEAL_PIPELINE_CONFLICT: { message: "同名のパイプラインが既に存在します" },
       DEFAULT_DEAL_PIPELINE_REQUIRED: {
-        status: 409,
         message: "デフォルトのパイプラインは直接解除できません",
       },
       DEAL_STAGE_IN_USE: {
-        status: 409,
         message: "商談が残っているステージは削除できません",
       },
     })
     .input(dealPipelineUpdateSchema.extend({ id: z.string().min(1) }))
     .output(dealPipelineSchema),
   archivePipeline: oc
-    .route({ method: "POST", path: "/deals/pipelines/{id}/archive" })
+    .meta(openapi({ method: "POST", path: "/deals/pipelines/{id}/archive" }))
     .errors({
       ...base,
-      DEAL_PIPELINE_NOT_FOUND: { status: 404, message: "パイプラインが見つかりません" },
-      LAST_DEAL_PIPELINE: { status: 409, message: "最後のパイプラインはアーカイブできません" },
+      DEAL_PIPELINE_NOT_FOUND: { message: "パイプラインが見つかりません" },
+      LAST_DEAL_PIPELINE: { message: "最後のパイプラインはアーカイブできません" },
       DEAL_PIPELINE_IN_USE: {
-        status: 409,
         message: "このパイプラインに商談が残っているためアーカイブできません",
       },
     })
     .input(idInput)
     .output(ackSchema),
   get: oc
-    .route({ method: "GET", path: "/deals/{id}" })
+    .meta(openapi({ method: "GET", path: "/deals/{id}" }))
     .errors({ ...workspaceErrors, ...dealNotFound })
     .input(idInput)
     .output(dealDetailDataSchema),
   create: oc
-    .route({ method: "POST", path: "/deals", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/deals", successStatus: 201 }))
     .errors({ ...base, ...badReference })
     .input(dealCreateSchema)
     .output(dealSummarySchema),
   update: oc
-    .route({ method: "PATCH", path: "/deals/{id}" })
+    .meta(openapi({ method: "PATCH", path: "/deals/{id}" }))
     .errors({ ...base, ...dealNotFound, ...badReference })
     .input(dealUpdateSchema.extend({ id: z.string().min(1) }))
     .output(dealSummarySchema),
   move: oc
-    .route({ method: "POST", path: "/deals/{id}/move" })
+    .meta(openapi({ method: "POST", path: "/deals/{id}/move" }))
     .errors({ ...base, ...dealNotFound, ...badStage })
     .input(dealMoveSchema.extend({ id: z.string().min(1) }))
     .output(dealSummarySchema),
   archive: oc
-    .route({ method: "POST", path: "/deals/{id}/archive" })
+    .meta(openapi({ method: "POST", path: "/deals/{id}/archive" }))
     .errors({ ...base, ...dealNotFound })
     .input(idInput)
     .output(ackSchema),
   createTask: oc
-    .route({ method: "POST", path: "/deals/{dealId}/tasks", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/deals/{dealId}/tasks", successStatus: 201 }))
     .errors({
       ...base,
       ...dealNotFound,
-      INVALID_DEAL_TASK_ASSIGNEE: { status: 422, message: "担当者が見つかりません" },
+      INVALID_DEAL_TASK_ASSIGNEE: { message: "担当者が見つかりません" },
     })
     .input(dealTaskCreateSchema.extend({ dealId: z.string().min(1) }))
     .output(dealTaskSchema),
   updateTask: oc
-    .route({ method: "PATCH", path: "/deals/{dealId}/tasks/{taskId}" })
+    .meta(openapi({ method: "PATCH", path: "/deals/{dealId}/tasks/{taskId}" }))
     .errors({
       ...base,
       ...taskNotFound,
-      INVALID_DEAL_TASK_ASSIGNEE: { status: 422, message: "担当者が見つかりません" },
+      INVALID_DEAL_TASK_ASSIGNEE: { message: "担当者が見つかりません" },
     })
     .input(
       dealTaskUpdateSchema.extend({
@@ -216,7 +214,7 @@ export const dealsContract = {
     )
     .output(dealTaskSchema),
   deleteTask: oc
-    .route({ method: "DELETE", path: "/deals/{dealId}/tasks/{taskId}" })
+    .meta(openapi({ method: "DELETE", path: "/deals/{dealId}/tasks/{taskId}" }))
     .errors({ ...base, ...taskNotFound })
     .input(z.object({ dealId: z.string().min(1), taskId: z.string().min(1) }))
     .output(ackSchema),

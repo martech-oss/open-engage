@@ -1,7 +1,7 @@
-import { createORPCClient } from "@orpc/client";
+import { type ClientContext, createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { BatchLinkPlugin } from "@orpc/client/plugins";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { makeSignature } from "better-auth/crypto";
 import { env, exports } from "cloudflare:workers";
 import { Hono } from "hono";
@@ -35,23 +35,25 @@ describe("oRPC batch handler", () => {
     accessMetrics.memberships = 0;
   });
 
-  it("serves four GET procedures through one Worker binding request", async () => {
+  it("serves four queries through one Worker binding request", async () => {
     const { token } = await seedWorkspace(env.DB, { name: "Batched Workspace" });
-    const bindingFetch = vi.fn<(request: Request) => Promise<Response>>(createInstrumentedFetch());
+    const bindingFetch =
+      vi.fn<(url: string, init: RequestInit) => Promise<Response>>(createInstrumentedFetch());
     const link = new RPCLink({
-      url: "http://localhost:8787/api/rpc",
-      method: "GET",
+      origin: "http://localhost:8787",
+      url: "/api/rpc",
       headers: { authorization: `Bearer ${token}` },
       plugins: [
         new BatchLinkPlugin({
-          groups: [{ condition: ({ request }) => request.method === "GET", context: {} }],
+          groups: [{ condition: true, context: {} }],
+          mode: "streaming",
           maxSize: 10,
-          url: "http://localhost:8787/api/rpc/__batch__",
+          url: "/api/rpc/__batch__",
         }),
       ],
       fetch: bindingFetch,
     });
-    const client: ContractRouterClient<typeof contract> = createORPCClient(link);
+    const client: RouterContractClient<typeof contract> = createORPCClient(link);
 
     const [workspace, automations, segments, dashboard] = await Promise.all([
       client.workspace.get(),
@@ -61,7 +63,7 @@ describe("oRPC batch handler", () => {
     ]);
 
     expect(bindingFetch).toHaveBeenCalledOnce();
-    expect(new URL(bindingFetch.mock.calls[0]![0].url).pathname).toBe("/api/rpc/__batch__");
+    expect(new URL(bindingFetch.mock.calls[0]![0]).pathname).toBe("/api/rpc/__batch__");
     expect(workspace.name).toBe("Batched Workspace");
     expect(automations).toEqual([]);
     expect(segments).toEqual([]);
@@ -75,21 +77,23 @@ describe("oRPC batch handler", () => {
 
   it("shares one session lookup with membership resolution in a mixed session batch", async () => {
     const cookie = await seedSessionWorkspace();
-    const bindingFetch = vi.fn<(request: Request) => Promise<Response>>(createInstrumentedFetch());
+    const bindingFetch =
+      vi.fn<(url: string, init: RequestInit) => Promise<Response>>(createInstrumentedFetch());
     const link = new RPCLink({
-      url: "http://localhost:8787/api/rpc",
-      method: "GET",
-      headers: { cookie },
+      origin: "http://localhost:8787",
+      url: "/api/rpc",
+      headers: { cookie, origin: "http://localhost:8787" },
       plugins: [
         new BatchLinkPlugin({
-          groups: [{ condition: ({ request }) => request.method === "GET", context: {} }],
+          groups: [{ condition: true, context: {} }],
+          mode: "streaming",
           maxSize: 10,
-          url: "http://localhost:8787/api/rpc/__batch__",
+          url: "/api/rpc/__batch__",
         }),
       ],
       fetch: bindingFetch,
     });
-    const client: ContractRouterClient<typeof contract> = createORPCClient(link);
+    const client: RouterContractClient<typeof contract> = createORPCClient(link);
 
     const results = await Promise.all([
       client.app.bootstrap(),
@@ -109,54 +113,48 @@ describe("oRPC batch handler", () => {
     });
   });
 
-  it("rejects a POST mutation smuggled inside an outer GET batch", async () => {
+  it("runs no mutation that arrives in a GET request, alone or in a batch", async () => {
     const { token } = await seedWorkspace(env.DB, { name: "Strict GET Workspace" });
-    let mutationRequest: Pick<Request, "method" | "url" | "headers" | "json"> | undefined;
-    const captureLink = new RPCLink({
-      url: "http://localhost:8787/api/rpc",
-      fetch: async (request) => {
-        mutationRequest = request.clone();
-        return Response.json({}, { status: 500 });
-      },
-    });
-    const captureClient: ContractRouterClient<typeof contract> = createORPCClient(captureLink);
-    await captureClient.segments
-      .create({ name: "Must not exist", description: "", kind: "static" })
-      .catch(() => undefined);
-    if (!mutationRequest) throw new Error("mutation request was not captured");
+    const clientWith = (
+      fetch: (url: string, init: RequestInit) => Promise<Response>,
+      plugins: BatchLinkPlugin<ClientContext>[] = [],
+    ): RouterContractClient<typeof contract> =>
+      createORPCClient(
+        new RPCLink({
+          origin: "http://localhost:8787",
+          url: "/api/rpc",
+          headers: { authorization: `Bearer ${token}` },
+          plugins,
+          fetch,
+        }),
+      );
+    const send = (url: string, init: RequestInit) => exports.default.fetch(new Request(url, init));
+    // Replays what the link would POST as a GET with the same payload in its query.
+    const replies: { status: number; body: string }[] = [];
+    const sendAsGet = async (url: string, init: RequestInit) => {
+      const target = new URL(url);
+      if (typeof init.body !== "string") throw new Error("expected a JSON request body");
+      target.searchParams.set("data", init.body);
+      const response = await send(target.toString(), { headers: init.headers ?? {} });
+      replies.push({ status: response.status, body: await response.clone().text() });
+      return response;
+    };
+    const create = (client: RouterContractClient<typeof contract>, name: string) =>
+      client.segments.create({ name, description: "", kind: "static" }).catch(() => undefined);
 
-    const batchUrl = new URL("http://localhost:8787/api/rpc/__batch__");
-    batchUrl.searchParams.set(
-      "batch",
-      JSON.stringify([
-        {
-          method: mutationRequest.method,
-          url: mutationRequest.url,
-          headers: Object.fromEntries(mutationRequest.headers),
-          body: await mutationRequest.json(),
-        },
-      ]),
-    );
-    const response = await exports.default.fetch(
-      new Request(batchUrl, {
-        method: "GET",
-        headers: {
-          authorization: `Bearer ${token}`,
-          "x-orpc-batch": "buffered",
-        },
-      }),
-    );
-    const body = await response.text();
+    await create(clientWith(sendAsGet), "Alone");
+    const batch = new BatchLinkPlugin({ groups: [{ condition: true, context: {} }] });
+    const batched = clientWith(sendAsGet, [batch]);
+    await Promise.all([create(batched, "First"), create(batched, "Second")]);
 
-    expect(body).toContain("METHOD_NOT_SUPPORTED");
-    const client: ContractRouterClient<typeof contract> = createORPCClient(
-      new RPCLink({
-        url: "http://localhost:8787/api/rpc",
-        headers: { authorization: `Bearer ${token}` },
-        fetch: (request) => exports.default.fetch(request),
-      }),
-    );
-    await expect(client.segments.list({})).resolves.toEqual([]);
+    expect(replies).toHaveLength(2);
+    expect(replies.map((reply) => reply.status)).toEqual([404, 400]);
+    await expect(clientWith(send).segments.list({})).resolves.toEqual([]);
+
+    // The same batch does run as a POST, so the check above tests the method.
+    const posted = clientWith(send, [batch]);
+    await Promise.all([create(posted, "First"), create(posted, "Second")]);
+    await expect(clientWith(send).segments.list({})).resolves.toHaveLength(2);
   });
 });
 
@@ -203,7 +201,7 @@ async function seedSessionWorkspace(): Promise<string> {
   return `__Secure-openengage.session_token=${token}.${signature}`;
 }
 
-function createInstrumentedFetch(): (request: Request) => Promise<Response> {
+function createInstrumentedFetch(): (url: string, init: RequestInit) => Promise<Response> {
   const app = new Hono<AppEnvironment>();
   app.use("*", requestContext);
   app.use(
@@ -216,7 +214,7 @@ function createInstrumentedFetch(): (request: Request) => Promise<Response> {
       },
     }),
   );
-  return async (request) => {
+  return async (url, init) => {
     const background: Promise<unknown>[] = [];
     const executionContext = {
       waitUntil(promise: Promise<unknown>) {
@@ -224,7 +222,7 @@ function createInstrumentedFetch(): (request: Request) => Promise<Response> {
       },
       passThroughOnException() {},
     } as ExecutionContext;
-    const response = await app.fetch(request, env, executionContext);
+    const response = await app.fetch(new Request(url, init), env, executionContext);
     await Promise.all(background);
     return response;
   };

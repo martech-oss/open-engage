@@ -77,45 +77,39 @@ export class OperationHealthRepository extends WorkspaceRepository {
         .limit(50),
     ]);
     return [
-      ...clones.map(
-        (job): OperationIssue => ({
-          id: job.id,
-          kind: "clone_failure",
-          name: String((JSON.parse(job.options) as { name: string }).name),
-          message: job.error ?? "複製に失敗しました",
-          occurredAt: job.updatedAt,
-          projectId: job.sourceProjectId,
-          automationId: null,
-          runId: null,
-          enrollmentId: null,
-        }),
-      ),
-      ...runs.map(
-        ({ run, name, targetError }): OperationIssue => ({
-          id: run.id,
-          kind: "batch_failure",
-          name,
-          message: run.lastError ?? targetError ?? "バッチ登録に失敗した対象者がいます",
-          occurredAt: run.updatedAt,
-          projectId: null,
-          automationId: run.automationId,
-          runId: run.id,
-          enrollmentId: null,
-        }),
-      ),
-      ...calls.map(
-        ({ enrollment, name, error }): OperationIssue => ({
-          id: enrollment.id,
-          kind: "call_failure",
-          name,
-          message: error ?? "共通処理に失敗しました",
-          occurredAt: enrollment.updatedAt,
-          projectId: enrollment.projectId,
-          automationId: enrollment.automationId,
-          runId: null,
-          enrollmentId: enrollment.id,
-        }),
-      ),
+      ...clones.map((job): OperationIssue => ({
+        id: job.id,
+        kind: "clone_failure",
+        name: String((JSON.parse(job.options) as { name: string }).name),
+        message: job.error ?? "複製に失敗しました",
+        occurredAt: job.updatedAt,
+        projectId: job.sourceProjectId,
+        automationId: null,
+        runId: null,
+        enrollmentId: null,
+      })),
+      ...runs.map(({ run, name, targetError }): OperationIssue => ({
+        id: run.id,
+        kind: "batch_failure",
+        name,
+        message: run.lastError ?? targetError ?? "バッチ登録に失敗した対象者がいます",
+        occurredAt: run.updatedAt,
+        projectId: null,
+        automationId: run.automationId,
+        runId: run.id,
+        enrollmentId: null,
+      })),
+      ...calls.map(({ enrollment, name, error }): OperationIssue => ({
+        id: enrollment.id,
+        kind: "call_failure",
+        name,
+        message: error ?? "共通処理に失敗しました",
+        occurredAt: enrollment.updatedAt,
+        projectId: enrollment.projectId,
+        automationId: enrollment.automationId,
+        runId: null,
+        enrollmentId: enrollment.id,
+      })),
     ];
   }
 

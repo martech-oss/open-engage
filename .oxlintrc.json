@@ -30,6 +30,11 @@
     "node"
   ],
   "rules": {
+    // React Compiler diagnostics; this app does not run the compiler.
+    "react/incompatible-library": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
     "typescript/consistent-type-imports": "error",
     "vitest/require-to-throw-message": "off"
   },

@@ -1,8 +1,8 @@
-import { ORPCError } from "@orpc/client";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
 import { orpcQuery } from "@/lib/orpc";
+import { responseStatus } from "@/lib/response-status";
 import type { WorkspaceCapabilities } from "@openengage/core/workspaces";
 
 export function appBootstrapQueryOptions() {
@@ -39,5 +39,5 @@ export function useWorkspaceCapability(capability: keyof WorkspaceCapabilities):
 }
 
 export function isUnauthorizedBootstrapError(error: unknown): boolean {
-  return error instanceof ORPCError && error.code === "UNAUTHORIZED" && error.status === 401;
+  return responseStatus(error) === 401;
 }

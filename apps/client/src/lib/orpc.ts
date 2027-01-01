@@ -1,13 +1,13 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import type { RouterContractClient } from "@orpc/contract";
+import { createTanstackQueryUtils, type TanstackQueryOperationContext } from "@orpc/tanstack-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
 
 import type { contract } from "@openengage/orpc";
 
-import { createRpcBatchPlugin, rpcRequestMethod } from "./orpc-batching";
+import { createRpcBatchPlugin } from "./orpc-batching";
 
 const SSR_FORWARDED_HEADERS = [
   "cookie",
@@ -17,11 +17,11 @@ const SSR_FORWARDED_HEADERS = [
   "baggage",
 ] as const;
 
-const getRpcUrl = createIsomorphicFn()
-  .client(() => new URL("/api/rpc", window.location.origin))
+const getRpcOrigin = createIsomorphicFn()
+  .client(() => window.location.origin)
   .server(async () => {
     const { env } = await import("cloudflare:workers");
-    return new URL("/api/rpc", env.APP_URL);
+    return new URL(env.APP_URL).origin;
   });
 
 const getRpcHeaders = createIsomorphicFn()
@@ -39,20 +39,24 @@ const getRpcHeaders = createIsomorphicFn()
   });
 
 const rpcFetch = createIsomorphicFn()
-  .client((request: Request) => fetch(request))
-  .server(async (request: Request) => {
+  .client((url: string, init: RequestInit) => fetch(url, init))
+  .server(async (url: string, init: RequestInit) => {
     const { env } = await import("cloudflare:workers");
-    return env.SERVER.fetch(request);
+    return env.SERVER.fetch(new Request(url, init));
   });
 
-const link = new RPCLink({
-  url: () => getRpcUrl(),
-  method: ({ context }) => rpcRequestMethod(context),
+const getBatchScope = createIsomorphicFn()
+  .client((): unknown => undefined)
+  .server((): unknown => getRequest());
+
+const link = new RPCLink<TanstackQueryOperationContext>({
+  origin: () => getRpcOrigin(),
+  url: "/api/rpc",
   headers: () => getRpcHeaders(),
-  fetch: (request) => rpcFetch(request),
-  plugins: [createRpcBatchPlugin()],
+  fetch: (url, init) => rpcFetch(url, init),
+  plugins: [createRpcBatchPlugin(getBatchScope)],
 });
 
-export const orpc: ContractRouterClient<typeof contract> = createORPCClient(link);
+export const orpc: RouterContractClient<typeof contract> = createORPCClient(link);
 
 export const orpcQuery = createTanstackQueryUtils(orpc);

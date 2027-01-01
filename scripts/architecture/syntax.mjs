@@ -28,8 +28,8 @@ import {
   isPropertyAccessExpression,
   isShorthandPropertyAssignment,
   isSetAccessorDeclaration,
-} from "typescript/unstable/ast";
-import { API as TypeScriptApi } from "typescript/unstable/sync";
+} from "typescript/ast";
+import { API as TypeScriptApi } from "typescript/sync";
 
 import {
   collectRuntimeImportBindings,
@@ -54,7 +54,7 @@ export function extractSourceFacts(root, sourceFiles) {
   const api = new TypeScriptApi({ cwd: root });
   let snapshot;
   try {
-    snapshot = api.updateSnapshot({ openFiles: sourceFiles });
+    snapshot = api.createSnapshot({ openFiles: sourceFiles });
     return new Map(
       sourceFiles.map((file) => {
         const project = snapshot.getDefaultProjectForFile(file);

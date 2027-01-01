@@ -27,6 +27,7 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => new Request("https://client.example.test/"),
   getRequestHeaders: () => new Headers({ cookie: "session=ssr-cookie" }),
   getRequestUrl: () => new URL("https://client.example.test/"),
 }));
@@ -62,15 +63,18 @@ describe("SSR router auth redirects", () => {
     const { router } = await loadSsrRoute(pathname);
 
     expect(authState.bindingFetch).toHaveBeenCalledTimes(1);
-    expect(router.state.redirect).toMatchObject({
-      options: {
-        to: "/login",
-        search: { redirect: pathname },
-        replace: true,
-        statusCode: 307,
+    expect(router._serverResult).toMatchObject({
+      type: "redirect",
+      redirect: {
+        status: 307,
+        options: {
+          to: "/login",
+          search: { redirect: pathname },
+          replace: true,
+          statusCode: 307,
+        },
       },
     });
-    expect(router.state.statusCode).toBe(307);
     router.serverSsr?.cleanup();
   });
 
@@ -119,7 +123,7 @@ describe("SSR router auth redirects", () => {
       client.setQueryData(siteTrackingQueryOptions().queryKey, tracking);
     });
 
-    expect(router.state.redirect).toBeUndefined();
+    expect(router._serverResult).toMatchObject({ type: "render", status: 200 });
     expect(router.state.matches.at(-1)?.routeId).toBe("/_app/website/tracking");
     const routerMarkup = renderToStaticMarkup(createElement(RouterProvider, { router }));
     expect(authState.bindingFetch).toHaveBeenCalledTimes(1);

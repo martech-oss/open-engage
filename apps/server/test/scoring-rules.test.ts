@@ -165,11 +165,14 @@ describe("scoring rules", () => {
 
     await expect(local.client.scoring.createRule(foreignInput)).rejects.toMatchObject({
       code: "SCORING_RULE_NOT_FOUND",
-      status: 404,
+      cause: { response: { status: 404 } },
     });
     await expect(
       local.client.scoring.updateRule({ id: created.id, ...foreignInput }),
-    ).rejects.toMatchObject({ code: "SCORING_RULE_NOT_FOUND", status: 404 });
+    ).rejects.toMatchObject({
+      code: "SCORING_RULE_NOT_FOUND",
+      cause: { response: { status: 404 } },
+    });
     await expect(localScoring.listRules().then((page) => page.items)).resolves.toEqual([
       expect.objectContaining({ id: created.id, name: "Local API rule", categoryId: null }),
     ]);

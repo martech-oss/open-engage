@@ -21,7 +21,7 @@ describe("Website center", () => {
       }),
     ).rejects.toMatchObject({
       code: "SITE_MESSAGE_SCHEDULE_INVALID",
-      status: 422,
+      cause: { response: { status: 422 } },
     });
   });
 

@@ -12,10 +12,10 @@ export const ackSchema = z.object({ ok: z.literal(true) });
 export type Ack = z.infer<typeof ackSchema>;
 export const ack: Ack = { ok: true };
 
-/** Builds a domain-prefixed 404 error entry, e.g. `notFoundError("FORM_NOT_FOUND", "...")`. */
+/** Builds a domain-prefixed not-found error entry, e.g. `notFoundError("FORM_NOT_FOUND", "...")`. */
 export function notFoundError<const Code extends string>(
   code: Code,
   message: string,
-): Record<Code, { status: 404; message: string }> {
-  return { [code]: { status: 404, message } } as Record<Code, { status: 404; message: string }>;
+): Record<Code, { message: string }> {
+  return { [code]: { message } } as Record<Code, { message: string }>;
 }

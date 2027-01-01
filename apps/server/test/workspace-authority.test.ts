@@ -1,6 +1,6 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { makeSignature } from "better-auth/crypto";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
@@ -64,7 +64,7 @@ describe("workspace authority", () => {
 
     await expect(apiKey.client.app.bootstrap()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
-      status: 401,
+      cause: { response: { status: 401 } },
     });
   });
 
@@ -89,7 +89,7 @@ describe("workspace authority", () => {
     const { client } = await seedWorkspaceClient(env.DB, { role: "viewer" });
     await expect(client.workspace.createApiKey({ name: "forbidden" })).rejects.toMatchObject({
       code: "FORBIDDEN",
-      status: 403,
+      cause: { response: { status: 403 } },
     });
   });
 
@@ -115,7 +115,7 @@ describe("workspace authority", () => {
     const apiKey = await seedWorkspaceClient(env.DB);
     await expect(
       apiKey.client.workspace.create({ name: "API key workspace" }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED", status: 401 });
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED", cause: { response: { status: 401 } } });
   });
 
   it.each([
@@ -125,7 +125,7 @@ describe("workspace authority", () => {
     const fixture = await sessionOnlyClient(origin);
     await expect(
       fixture.client.workspace.create({ name: "Rejected origin" }),
-    ).rejects.toMatchObject({ code: "ORIGIN_MISMATCH", status: 403 });
+    ).rejects.toMatchObject({ code: "ORIGIN_MISMATCH", cause: { response: { status: 403 } } });
   });
 });
 
@@ -138,7 +138,7 @@ describe("resource slug authority", () => {
 
     await expect(
       client.segments.create({ name: "Explicit", slug: " Segment_日本 ", kind: "static" }),
-    ).rejects.toMatchObject({ code: "SEGMENT_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "SEGMENT_CONFLICT", cause: { response: { status: 409 } } });
     await expect(
       client.segments.update({
         id: second.id,
@@ -149,7 +149,7 @@ describe("resource slug authority", () => {
         filter: null,
         membershipSource: "Manual selection",
       }),
-    ).rejects.toMatchObject({ code: "SEGMENT_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "SEGMENT_CONFLICT", cause: { response: { status: 409 } } });
   });
 
   it("generates landing-page and signup-form slugs and keeps explicit conflicts typed", async () => {
@@ -161,7 +161,7 @@ describe("resource slug authority", () => {
         slug: " Landing Page_日本 ",
         content: emptyContent,
       }),
-    ).rejects.toMatchObject({ code: "PAGE_SLUG_TAKEN", status: 409 });
+    ).rejects.toMatchObject({ code: "PAGE_SLUG_TAKEN", cause: { response: { status: 409 } } });
     expect(page.id).toBeTruthy();
     const secondPage = await client.website.createPage({
       name: "Second page",
@@ -175,7 +175,7 @@ describe("resource slug authority", () => {
         status: "draft",
         content: emptyContent,
       }),
-    ).rejects.toMatchObject({ code: "PAGE_SLUG_TAKEN", status: 409 });
+    ).rejects.toMatchObject({ code: "PAGE_SLUG_TAKEN", cause: { response: { status: 409 } } });
 
     const form = await client.website.createForm({
       name: "日本語",
@@ -191,7 +191,7 @@ describe("resource slug authority", () => {
         allowedDomains: [],
         turnstileEnabled: false,
       }),
-    ).rejects.toMatchObject({ code: "FORM_SLUG_TAKEN", status: 409 });
+    ).rejects.toMatchObject({ code: "FORM_SLUG_TAKEN", cause: { response: { status: 409 } } });
     expect(form.id).toBeTruthy();
     const secondForm = await client.website.createForm({
       name: "Second form",
@@ -210,14 +210,14 @@ describe("resource slug authority", () => {
         turnstileEnabled: false,
         successMessage: "ありがとうございます。",
       }),
-    ).rejects.toMatchObject({ code: "FORM_SLUG_TAKEN", status: 409 });
+    ).rejects.toMatchObject({ code: "FORM_SLUG_TAKEN", cause: { response: { status: 409 } } });
   });
 });
 
 async function sessionOnlyClient(origin: string | null): Promise<{
   sessionId: string;
   userId: string;
-  client: ContractRouterClient<typeof contract>;
+  client: RouterContractClient<typeof contract>;
 }> {
   const userId = uuidv7();
   const sessionId = uuidv7();
@@ -247,12 +247,13 @@ async function sessionOnlyClient(origin: string | null): Promise<{
   ]);
   const signature = await makeSignature(token, "test-better-auth-secret-at-least-32-characters");
   const link = new RPCLink({
-    url: "http://localhost:8787/api/rpc",
+    origin: "http://localhost:8787",
+    url: "/api/rpc",
     headers: {
       cookie: `__Secure-openengage.session_token=${token}.${signature}`,
       ...(origin ? { origin } : {}),
     },
-    fetch: (request) => exports.default.fetch(request),
+    fetch: (url, init) => exports.default.fetch(new Request(url, init)),
   });
   return { sessionId, userId, client: createORPCClient(link) };
 }

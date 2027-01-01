@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -15,7 +16,7 @@ import { authedErrors, workspaceErrors } from "../shared/errors";
 import { ackSchema } from "../shared/schemas";
 
 const notFound = {
-  ASSET_NOT_FOUND: { status: 404, message: "アセットが見つかりません" },
+  ASSET_NOT_FOUND: { message: "アセットが見つかりません" },
 } as const;
 
 /**
@@ -25,24 +26,23 @@ const notFound = {
  */
 const uploadErrors = {
   ASSET_CONTENT_TYPE_BLOCKED: {
-    status: 415,
     message: "このファイル形式はアップロードできません",
   },
 } as const;
 
 export const assetsContract = {
   list: oc
-    .route({ method: "GET", path: "/assets" })
+    .meta(openapi({ method: "GET", path: "/assets" }))
     .errors(workspaceErrors)
     .input(assetListInputSchema)
     .output(assetListResultSchema),
   get: oc
-    .route({ method: "GET", path: "/assets/{id}" })
+    .meta(openapi({ method: "GET", path: "/assets/{id}" }))
     .errors({ ...workspaceErrors, ...notFound })
     .input(assetIdInputSchema)
     .output(assetSchema),
   upload: oc
-    .route({ method: "POST", path: "/assets", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/assets", successStatus: 201 }))
     .errors({ ...authedErrors, ...uploadErrors })
     .input(
       z.object({
@@ -58,34 +58,34 @@ export const assetsContract = {
    * first and emit a duplicate path in the document.
    */
   download: oc
-    .route({ method: "GET", path: "/assets/{id}/file" })
+    .meta(openapi({ method: "GET", path: "/assets/{id}/file" }))
     .errors({ ...workspaceErrors, ...notFound })
     .input(assetIdInputSchema)
     .output(z.file()),
   update: oc
-    .route({ method: "PATCH", path: "/assets/{id}" })
+    .meta(openapi({ method: "PATCH", path: "/assets/{id}" }))
     .errors({
       ...authedErrors,
       ...notFound,
-      ASSET_ARCHIVED: { status: 409, message: "アーカイブ済みのアセットは編集できません" },
+      ASSET_ARCHIVED: { message: "アーカイブ済みのアセットは編集できません" },
     })
     .input(assetUpdateInputSchema)
     .output(assetSchema),
   archive: oc
-    .route({ method: "POST", path: "/assets/{id}/archive" })
+    .meta(openapi({ method: "POST", path: "/assets/{id}/archive" }))
     .errors({ ...authedErrors, ...notFound })
     .input(assetIdInputSchema)
     .output(ackSchema),
   restore: oc
-    .route({ method: "POST", path: "/assets/{id}/restore" })
+    .meta(openapi({ method: "POST", path: "/assets/{id}/restore" }))
     .errors({
       ...authedErrors,
-      ASSET_NOT_ARCHIVED: { status: 404, message: "復元できるアセットが見つかりません" },
+      ASSET_NOT_ARCHIVED: { message: "復元できるアセットが見つかりません" },
     })
     .input(assetIdInputSchema)
     .output(ackSchema),
   delete: oc
-    .route({ method: "DELETE", path: "/assets/{id}" })
+    .meta(openapi({ method: "DELETE", path: "/assets/{id}" }))
     .errors({ ...authedErrors, ...notFound })
     .input(assetIdInputSchema)
     .output(ackSchema),

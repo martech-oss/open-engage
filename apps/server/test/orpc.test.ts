@@ -1,6 +1,6 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
@@ -8,11 +8,12 @@ import type { contract } from "@openengage/orpc";
 
 import { seedWorkspace } from "./factory";
 
-function createClient(token?: string): ContractRouterClient<typeof contract> {
+function createClient(token?: string): RouterContractClient<typeof contract> {
   const link = new RPCLink({
-    url: "http://localhost:8787/api/rpc",
+    origin: "http://localhost:8787",
+    url: "/api/rpc",
     ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    fetch: (request) => exports.default.fetch(request),
+    fetch: (url, init) => exports.default.fetch(new Request(url, init)),
   });
   return createORPCClient(link);
 }
@@ -21,7 +22,7 @@ describe("oRPC API", () => {
   it("returns a typed authentication error without credentials", async () => {
     await expect(createClient().workspace.get()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
-      status: 401,
+      cause: { response: { status: 401 } },
       defined: true,
     });
   });
@@ -73,7 +74,7 @@ describe("oRPC API", () => {
       }),
     ).rejects.toMatchObject({
       code: "CONTACT_CONFLICT",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
 
     await expect(client.dashboard.get()).resolves.toMatchObject({

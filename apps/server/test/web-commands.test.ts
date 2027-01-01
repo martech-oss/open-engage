@@ -230,7 +230,7 @@ describe("Web commands", () => {
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
       client.website.createPage({ name: "Requires Turnstile", status: "published", document }),
-    ).rejects.toMatchObject({ code: "PAGE_INVALID", status: 422 });
+    ).rejects.toMatchObject({ code: "PAGE_INVALID", cause: { response: { status: 422 } } });
     expect(errorLog).toHaveBeenCalledOnce();
     expect(JSON.parse(String(errorLog.mock.calls[0]?.[0]))).toMatchObject({
       event: "orpc.request_failed",
