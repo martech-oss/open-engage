@@ -151,15 +151,15 @@ function compileCondition(
         WHERE ct.contact_id = c.id AND ct.workspace_id = c.workspace_id AND t.slug = ?
       )`;
     case "segment":
-      // Scoped to source = 'static' (manually curated membership) so a
-      // dynamic segment can reference "is in group X" without the
+      // Scoped to static lists, whoever added the contact (a person, an
+      // import or an automation), so a dynamic segment can reference "is in group X" without the
       // self-referential ambiguity of matching other dynamic segments.
       params.push(String(condition.value ?? ""));
       return `${existsPrefix(condition.operator)} EXISTS (
         SELECT 1 FROM segment_memberships sm
         JOIN segments s ON s.id = sm.segment_id AND s.workspace_id = c.workspace_id
         WHERE sm.contact_id = c.id AND sm.workspace_id = c.workspace_id
-          AND s.slug = ? AND sm.source = 'static'
+          AND s.slug = ? AND s.kind = 'static'
       )`;
     case "company":
       params.push(String(condition.value ?? ""));

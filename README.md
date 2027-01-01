@@ -407,7 +407,9 @@ Server → Agentは`AGENT_APP`の一方向Bindingのみで、AgentからServer�
 `pnpm deploy`単体と等価です(bootstrap環境固有のBinding差分がないため)。
 
 Serverのデプロイは、`apps/server/wrangler.jsonc`の`vars.ENVIRONMENT`が`development`のまま、または
-`vars.APP_URL`がlocalhost等のローカルアドレスやHTTPS以外のURLの場合に中止されます。`--env`や`CLOUDFLARE_ENV`で
+`vars.APP_URL`がlocalhost等のローカルアドレスやHTTPS以外のURLの場合に中止されます。
+`apps/client/wrangler.jsonc`の`vars.APP_URL`がServerと異なる場合も、管理画面が`ORIGIN_MISMATCH`で
+表示できなくなるため中止されます（`--env`や`--config`を指定したときは検査しません）。`--env`や`CLOUDFLARE_ENV`で
 環境を指定したときは、その環境の設定を検査します。メール確認・認証レート制限・
 Secure Cookieを緩める開発用設定は、`ENVIRONMENT=development`かつ`APP_URL`がloopbackのhttp URLの
 ローカル実行時にだけ有効になります。

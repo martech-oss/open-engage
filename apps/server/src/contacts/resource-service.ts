@@ -133,18 +133,10 @@ export async function updateTag(
   workspace: WorkspaceContext,
   input: TagUpdate,
 ): Promise<{ id: string; name: string; slug: string; color: string } | null> {
-  const slug = resourceSlug(input.name, input.id);
-  try {
-    return await new ContactTagRepository(database, workspace).updateTag({
-      id: input.id,
-      slug,
-      name: input.name,
-      color: input.color,
-    });
-  } catch (error) {
-    if (!isUniqueConstraintError(error, TAG_SLUG_UNIQUE_COLUMNS)) throw error;
+  const repository = new ContactTagRepository(database, workspace);
+  if (await repository.hasOtherTagNamed(input.name, input.id))
     throw new ResourceConflictError("tag");
-  }
+  return repository.updateTag(input);
 }
 
 export function addContactTag(

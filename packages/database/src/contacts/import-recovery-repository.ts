@@ -46,15 +46,6 @@ export type ImportPartClaim =
 
 /** Recovery-safe state transitions for contact-import queue work. */
 export class ContactImportRecoveryRepository extends DatabaseRepository {
-  public async findJobWorkspace(jobId: string): Promise<string | null> {
-    const row = await this.database.orm
-      .select({ workspaceId: importJobs.workspaceId })
-      .from(importJobs)
-      .where(and(eq(importJobs.id, jobId), eq(importJobs.kind, "contact_import")))
-      .get();
-    return row?.workspaceId ?? null;
-  }
-
   public async claimPart(input: {
     jobId: string;
     part: number;
@@ -417,5 +408,64 @@ export class ContactImportRecoveryRepository extends DatabaseRepository {
         })
         .where(eligible),
     ]);
+  }
+
+  /**
+   * Reopens a failed import at its failed parts. All of them restart together
+   * because the job cannot complete while any part stays failed; completed
+   * parts keep their results.
+   */
+  public async restartFailedJob(
+    workspaceId: string,
+    input: { jobId: string; part: number; now: string },
+  ): Promise<boolean> {
+    const orm = this.database.orm;
+    const restartablePart = and(
+      eq(contactImportParts.jobId, input.jobId),
+      eq(contactImportParts.status, "failed"),
+      isNull(contactImportParts.insertPhaseToken),
+      isNull(contactImportParts.reconciliationContactIds),
+    );
+    const [jobResult] = await orm.batch([
+      orm
+        .update(importJobs)
+        .set({ status: "processing", updatedAt: input.now })
+        .where(
+          and(
+            eq(importJobs.workspaceId, workspaceId),
+            eq(importJobs.id, input.jobId),
+            eq(importJobs.kind, "contact_import"),
+            eq(importJobs.status, "failed"),
+            exists(
+              orm
+                .select({ value: sql<number>`1` })
+                .from(contactImportParts)
+                .where(and(restartablePart, eq(contactImportParts.part, input.part))),
+            ),
+          ),
+        ),
+      orm
+        .update(contactImportParts)
+        .set({
+          status: "pending",
+          attempts: 0,
+          leaseId: null,
+          leaseExpiresAt: null,
+          lastError: null,
+          updatedAt: input.now,
+        })
+        .where(
+          and(
+            restartablePart,
+            exists(
+              orm
+                .select({ value: sql<number>`1` })
+                .from(importJobs)
+                .where(activeImportJob(input.jobId)),
+            ),
+          ),
+        ),
+    ]);
+    return changedExactlyOne(jobResult);
   }
 }

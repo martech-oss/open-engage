@@ -8,7 +8,7 @@ import pc from "picocolors";
 import { type CommandCheck, commandRunner } from "../command-runner";
 import {
   emailSendingEventTypes,
-  parseServerWorkerConfig,
+  parseWorkerConfig,
   readConfiguredResources,
   requiredSecretNames,
   serverWrangler,
@@ -19,8 +19,14 @@ const placeholderDatabaseId = "00000000-0000-0000-0000-000000000000";
 export async function runDoctorCommand(): Promise<void> {
   const projectDirectory = process.cwd();
   const config = await readFile(resolve(projectDirectory, "apps/server/wrangler.jsonc"), "utf8");
-  const hasDevelopmentAuth =
-    parseServerWorkerConfig(config).vars?.["ENVIRONMENT"] === "development";
+  const clientConfig = await readFile(
+    resolve(projectDirectory, "apps/client/wrangler.jsonc"),
+    "utf8",
+  );
+  const serverVars = parseWorkerConfig(config).vars;
+  const hasDevelopmentAuth = serverVars?.["ENVIRONMENT"] === "development";
+  const appUrlsMatch =
+    parseWorkerConfig(clientConfig).vars?.["APP_URL"] === serverVars?.["APP_URL"];
   const resources = readConfiguredResources(config);
   const run = (name: string, args: string[]) =>
     commandRunner.check(name, "pnpm", args, projectDirectory);
@@ -33,6 +39,13 @@ export async function runDoctorCommand(): Promise<void> {
       detail: hasDevelopmentAuth
         ? "ENVIRONMENT=development disables authentication protections; set production in apps/server/wrangler.jsonc"
         : "configured",
+    },
+    {
+      name: "APP_URL",
+      ok: appUrlsMatch,
+      detail: appUrlsMatch
+        ? "client and server agree"
+        : "set vars.APP_URL in apps/client/wrangler.jsonc to the value in apps/server/wrangler.jsonc; the server rejects other origins",
     },
     await run("Cloudflare login", serverWrangler("whoami")),
     await run("Worker bindings", ["cf:types"]),

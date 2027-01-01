@@ -16,11 +16,16 @@ export const replayDeadLetterProcedure = authed.platform.replayDeadLetter.handle
     requireRole(context.workspace.role, "admin", errors.FORBIDDEN);
     const outcome = await replayDeadLetter(
       context.database,
-      { jobs: context.env.JOBS_QUEUE, delivery: context.env.DELIVERY_QUEUE },
+      {
+        jobs: context.env.JOBS_QUEUE,
+        delivery: context.env.DELIVERY_QUEUE,
+        programMemberImport: context.env.PROGRAM_MEMBER_IMPORT_QUEUE,
+      },
       context.workspace.workspaceId,
       input.id,
     );
     if (outcome.kind === "not_found") throw errors.DEAD_LETTER_NOT_FOUND();
+    if (outcome.kind === "not_replayable") throw errors.DEAD_LETTER_NOT_REPLAYABLE();
     return ack;
   },
 );

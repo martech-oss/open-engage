@@ -15,7 +15,7 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
     return this.insertSegmentMemberships(inArray(contacts.id, contactIds), segmentId);
   }
 
-  /** Removes a manually added segment membership; dynamic memberships stay. */
+  /** Removes a contact from a static segment; dynamic memberships stay. */
   public async removeContactSegment(contactId: string, segmentId: string): Promise<boolean> {
     return (
       (await this.deleteSegmentMemberships(
@@ -67,8 +67,8 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
   }
 
   /**
-   * Removes manually added segment membership rows for the selected
-   * non-archived contacts; dynamic memberships stay.
+   * Removes the selected non-archived contacts from a static segment,
+   * whichever path added them; dynamic memberships stay.
    */
   public async deleteSegmentMemberships(contactFilter: SQL, segmentId: string): Promise<number> {
     const result = await this.database.orm.delete(segmentMemberships).where(
@@ -76,7 +76,13 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
         this.inWorkspace(segmentMemberships),
         contactFilter,
         eq(segmentMemberships.segmentId, segmentId),
-        eq(segmentMemberships.source, "static"),
+        inArray(
+          segmentMemberships.segmentId,
+          this.database.orm
+            .select({ id: segments.id })
+            .from(segments)
+            .where(and(this.inWorkspace(segments), eq(segments.kind, "static"))),
+        ),
         exists(
           this.database.orm
             .select({ value: sql`1` })

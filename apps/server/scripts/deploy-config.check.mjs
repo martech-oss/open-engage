@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { deployConfigProblems, deployTarget } from "./deploy-config.mjs";
+import { clientConfigProblems, deployConfigProblems, deployTarget } from "./deploy-config.mjs";
 
 await test("refuses the development defaults checked into wrangler.jsonc", () => {
   assert.equal(
@@ -35,6 +35,13 @@ await test("accepts the configuration the setup CLI writes", () => {
     deployConfigProblems({ ENVIRONMENT: "production", APP_URL: "https://app.example.com" }),
     [],
   );
+});
+
+await test("refuses a client whose APP_URL differs from the server's", () => {
+  const server = { APP_URL: "https://app.example.com" };
+  assert.equal(clientConfigProblems(server, { APP_URL: "http://localhost:5173" }).length, 1);
+  assert.equal(clientConfigProblems(server, undefined).length, 1);
+  assert.deepEqual(clientConfigProblems(server, { APP_URL: "https://app.example.com/" }), []);
 });
 
 await test("checks the environment and config file that wrangler deploy will select", () => {

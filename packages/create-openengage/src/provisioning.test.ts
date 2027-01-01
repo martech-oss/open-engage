@@ -142,7 +142,8 @@ describe("three Worker provisioning", () => {
         '{"name": "openengage-server", "service": "openengage-agent", "database_name": "openengage-db", "database_id": "00000000-0000-0000-0000-000000000000", "bucket_name": "openengage-assets", "queues": [{"queue": "openengage-program-member-import"}, {"queue": "openengage-jobs"}, {"queue": "openengage-delivery"}, {"queue": "openengage-dead-letter"}, {"queue": "openengage-email-events"}], "send_email": [{"name": "EMAIL", "allowed_sender_addresses": ["notifications@example.com"]}], "vars": {"APP_URL": "http://localhost:5173", "ENVIRONMENT": "development", "TRANSACTIONAL_FROM_EMAIL": "notifications@example.com", "TRANSACTIONAL_FROM_NAME": "OpenEngage", "TURNSTILE_SITE_KEY": ""}}',
       agent:
         '{"name": "openengage-agent", "env": {"bootstrap": {"name": "openengage-agent"}}, "service": "openengage-server"}',
-      client: '{"name": "openengage", "service": "openengage-server"}',
+      client:
+        '{"name": "openengage", "service": "openengage-server", "vars": {"APP_URL": "http://localhost:5173"}}',
     });
 
     expect(result.server).toContain('"name": "acme-engage-server"');
@@ -158,7 +159,9 @@ describe("three Worker provisioning", () => {
     expect(result.server).toContain('"TURNSTILE_SITE_KEY": "0x4AAAA-test-site-key"');
     expect(result.agent).toContain('"name": "acme-engage-agent"');
     expect(result.agent).toContain('"service": "acme-engage-server"');
-    expect(result.client).toBe('{"name": "acme-engage", "service": "acme-engage-server"}');
+    expect(result.client).toBe(
+      '{"name": "acme-engage", "service": "acme-engage-server", "vars": {"APP_URL": "https://ma.acme.example"}}',
+    );
     expect(readConfiguredResources(result.server)).toEqual({
       database: "acme-engage-db",
       bucket: "acme-engage-assets",

@@ -17,15 +17,15 @@ interface ServerWorkerConfig {
   vars?: Record<string, unknown>;
 }
 
-export function parseServerWorkerConfig(config: string): ServerWorkerConfig {
+export function parseWorkerConfig(config: string): ServerWorkerConfig {
   const parsed = JSON5.parse<unknown>(config);
-  if (!isConfigObject(parsed)) throw new Error("Server Worker config must be an object");
+  if (!isConfigObject(parsed)) throw new Error("Worker config must be an object");
   const vars = parsed["vars"];
   if (vars !== undefined) {
-    if (!isConfigObject(vars)) throw new Error("Server Worker config vars must be an object");
+    if (!isConfigObject(vars)) throw new Error("Worker config vars must be an object");
     const environment = vars["ENVIRONMENT"];
     if (environment !== undefined && typeof environment !== "string") {
-      throw new Error("Server Worker config vars.ENVIRONMENT must be a string");
+      throw new Error("Worker config vars.ENVIRONMENT must be a string");
     }
   }
   return parsed as ServerWorkerConfig;
@@ -105,7 +105,7 @@ export function rewriteWorkerConfigs(input: WorkerConfigInput): {
 } {
   const { projectName } = input;
   const resources = cloudflareResourceNames(projectName);
-  const server = parseServerWorkerConfig(
+  const server = parseWorkerConfig(
     input.server
       .replaceAll('"name": "openengage-server"', `"name": "${projectName}-server"`)
       .replaceAll('"service": "openengage-agent"', `"service": "${projectName}-agent"`)
@@ -136,7 +136,8 @@ export function rewriteWorkerConfigs(input: WorkerConfigInput): {
       .replaceAll('"service": "openengage-server"', `"service": "${projectName}-server"`),
     client: input.client
       .replaceAll('"name": "openengage"', `"name": "${projectName}"`)
-      .replaceAll('"service": "openengage-server"', `"service": "${projectName}-server"`),
+      .replaceAll('"service": "openengage-server"', `"service": "${projectName}-server"`)
+      .replaceAll('"APP_URL": "http://localhost:5173"', `"APP_URL": "${input.appUrl}"`),
   };
 }
 

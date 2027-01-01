@@ -90,7 +90,8 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     const parsed = z
       .object({
         consent: z.literal(true),
-        visitorToken: z.string().max(2000).optional(),
+        // Cached pages send null on a first visit.
+        visitorToken: z.string().max(2000).nullish(),
         source: z.unknown().optional(),
       })
       .safeParse(await safeJson(context));
@@ -102,7 +103,7 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     if (!page?.publishedVersionId)
       return apiError(context, 404, "page_not_found", "ページが見つかりません");
     const identity = new VisitorIdentityService(database, context.env),
-      visitor = await identity.ensure(page.workspaceId, parsed.data.visitorToken);
+      visitor = await identity.ensure(page.workspaceId, parsed.data.visitorToken ?? undefined);
     const selection = await selectLandingOptimization(database, {
       workspaceId: page.workspaceId,
       pageId: page.id,

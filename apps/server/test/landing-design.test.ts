@@ -57,7 +57,11 @@ describe("AI landing pages", () => {
       versionId: page.versionId,
       baseVersionId: page.versionId,
     });
-    const resolve = await post(`/api/public/landing/${slug}/inquiry/resolve`, { consent: true });
+    const resolve = await post(`/api/public/landing/${slug}/inquiry/resolve`, {
+      consent: true,
+      // Pages cached before the client stopped sending null still post it.
+      visitorToken: null,
+    });
     expect(resolve.status).toBe(200);
     const data = (
       (await resolve.json()) as {

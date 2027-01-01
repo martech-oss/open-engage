@@ -110,7 +110,7 @@ describe("contact resources over oRPC", () => {
     ).rejects.toMatchObject({ code: "TAG_CONFLICT", cause: { response: { status: 409 } } });
   });
 
-  it("updates a tag name and color", async () => {
+  it("renames a tag without changing the slug that filters reference", async () => {
     const client = await seedWorkspace();
     const tag = await client.contacts.createTag({ name: "VIP", color: "#0f766e" });
     const updated = await client.contacts.updateTag({
@@ -121,12 +121,12 @@ describe("contact resources over oRPC", () => {
     expect(updated).toEqual({
       id: tag.id,
       name: "Champion",
-      slug: "champion",
+      slug: "vip",
       color: "#7c3aed",
     });
     const options = await client.contacts.options();
     expect(options.tags).toEqual([
-      { id: tag.id, name: "Champion", slug: "champion", color: "#7c3aed", contactCount: 0 },
+      { id: tag.id, name: "Champion", slug: "vip", color: "#7c3aed", contactCount: 0 },
     ]);
   });
 

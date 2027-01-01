@@ -2,11 +2,16 @@ import { AutomationJobRecoveryRepository } from "@openengage/database/automation
 import { createDatabase } from "@openengage/database/client";
 import { ContactImportRecoveryRepository } from "@openengage/database/contacts";
 import { GeneratedEmailImageRepository } from "@openengage/database/messaging";
-import { DeadLetterRepository, MaintenanceRepository } from "@openengage/database/platform";
+import {
+  DeadLetterRepository,
+  type DeadLetterSource,
+  MaintenanceRepository,
+} from "@openengage/database/platform";
 import { uuidv7 } from "@openengage/database/shared";
 
 import { type RuntimeEnv } from "../env";
-import { primitiveString } from "./values";
+import { automationJobQueueMessageSchema, contactImportQueueMessageSchema } from "./queue-messages";
+import { parseJsonRecord, primitiveString } from "./values";
 
 export async function persistDeadLetter(
   queueName: string,
@@ -15,46 +20,29 @@ export async function persistDeadLetter(
   env: RuntimeEnv,
   error = "Queue retries exhausted",
 ): Promise<void> {
-  const parsed = body as {
-    kind?: string;
-    jobId?: string;
-    importJobId?: string;
-    part?: number;
-    totalParts?: number;
-    deliveryId?: string;
-  };
   const database = createDatabase(env.DB);
   const repository = new DeadLetterRepository(database);
-  let workspaceId: string | null = null;
-  if (
-    parsed.kind === "contact_import" &&
-    parsed.importJobId &&
-    typeof parsed.part === "number" &&
-    typeof parsed.totalParts === "number"
-  ) {
-    const imports = new ContactImportRecoveryRepository(database);
-    workspaceId = await imports.findJobWorkspace(parsed.importJobId);
-    await imports.failPartFromDeadLetter({
-      jobId: parsed.importJobId,
-      part: parsed.part,
-      totalParts: parsed.totalParts,
+  const now = new Date().toISOString();
+  const importMessage = contactImportQueueMessageSchema.safeParse(body);
+  const automationMessage = automationJobQueueMessageSchema.safeParse(body);
+  if (importMessage.success) {
+    await new ContactImportRecoveryRepository(database).failPartFromDeadLetter({
+      jobId: importMessage.data.importJobId,
+      part: importMessage.data.part,
+      totalParts: importMessage.data.totalParts,
       error,
-      now: new Date().toISOString(),
+      now,
     });
-  } else if (parsed.jobId) {
-    workspaceId = await repository.findJobWorkspace(parsed.jobId);
-    const leaseId = (body as { leaseId?: unknown }).leaseId;
-    if (typeof leaseId === "string") {
-      await new AutomationJobRecoveryRepository(database).failJobAndEnrollmentForLease(
-        parsed.jobId,
-        leaseId,
-        error,
-        new Date().toISOString(),
-      );
-    }
-  } else if (parsed.deliveryId) {
-    workspaceId = await repository.findDeliveryWorkspace(parsed.deliveryId);
+  } else if (automationMessage.success) {
+    await new AutomationJobRecoveryRepository(database).failJobAndEnrollmentForLease(
+      automationMessage.data.jobId,
+      automationMessage.data.leaseId,
+      error,
+      now,
+    );
   }
+  const source = deadLetterSource(body);
+  const workspaceId = source ? await repository.findWorkspace(source) : null;
   await repository.insert({
     id: uuidv7(),
     workspaceId,
@@ -62,8 +50,35 @@ export async function persistDeadLetter(
     messageBody: JSON.stringify(body),
     error,
     attempts,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
   });
+}
+
+/**
+ * What identifies the message's workspace. Cross-workspace sweeps
+ * (`scoring_decay`, `automation_schedule`) belong to none.
+ */
+function deadLetterSource(body: unknown): DeadLetterSource | null {
+  const message = parseJsonRecord(body);
+  const source = (kind: DeadLetterSource["kind"], id: unknown): DeadLetterSource | null =>
+    typeof id === "string" ? { kind, id } : null;
+  if (message["workspaceId"]) return source("workspace", message["workspaceId"]);
+  switch (message["kind"]) {
+    case "automation_job":
+      return source("automation_job", message["jobId"]);
+    case "contact_import":
+      return source("data_job", message["importJobId"]);
+    case "contact_export":
+      return source("data_job", message["exportJobId"]);
+    case "contact_event":
+      return source("contact_event", message["eventId"]);
+    case "landing_generation":
+      return source("landing_generation", message["jobId"]);
+    case "delivery":
+      return source("delivery", message["deliveryId"]);
+    default:
+      return null;
+  }
 }
 
 export async function runDailyMaintenance(env: RuntimeEnv): Promise<void> {

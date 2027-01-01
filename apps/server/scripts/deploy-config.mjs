@@ -20,6 +20,19 @@ export function deployConfigProblems(vars) {
 }
 
 /**
+ * The client renders pages by calling the server with its own APP_URL as the
+ * origin, and the server rejects any origin but its APP_URL.
+ */
+export function clientConfigProblems(serverVars, clientVars) {
+  const origin = (vars) => URL.parse(String(vars?.APP_URL ?? ""))?.origin;
+  return origin(clientVars) === origin(serverVars)
+    ? []
+    : [
+        "vars.APP_URL in apps/client/wrangler.jsonc must match apps/server/wrangler.jsonc; otherwise every page fails with ORIGIN_MISMATCH.",
+      ];
+}
+
+/**
  * The config file and environment `wrangler deploy` resolves from these
  * arguments: `--env` takes precedence over CLOUDFLARE_ENV, as in Wrangler.
  */

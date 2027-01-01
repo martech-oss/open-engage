@@ -39,4 +39,12 @@ describe("landing page rendering", () => {
     });
     expect(imagePolicy(html).trim()).toBe("img-src data:");
   });
+
+  it("omits the visitor token on a first consent instead of sending null", async () => {
+    const html = await renderLandingPage(emptyLandingPageDocument(), {
+      ...baseOptions,
+      imageUrls: {},
+    });
+    expect(html).toContain("visitorToken:previous||undefined");
+  });
 });

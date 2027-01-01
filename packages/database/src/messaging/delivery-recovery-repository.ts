@@ -10,7 +10,7 @@ import { DatabaseRepository } from "../shared/repository-base";
 import { uuidv7 } from "../shared/uuid";
 import { deliveries, deliveryEvents } from "./schema";
 
-const DELIVERY_ATTEMPT_LIMIT = 5;
+export const DELIVERY_ATTEMPT_LIMIT = 5;
 const DUE_DELIVERY_SCAN_LIMIT = 100;
 
 export interface DeliveryLeaseRecord {

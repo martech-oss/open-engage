@@ -80,7 +80,7 @@ export async function renderLandingPage(
     async function resolve(){
       if(active)return;const button=document.getElementById("oe-consent-accept");if(button)button.disabled=true;
       try { let previous;try{previous=localStorage.getItem(key)}catch{}
-        const response=await fetch(config.origin+"/api/public/landing/"+config.workspaceSlug+"/"+config.pageSlug+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({consent:true,visitorToken:previous,source:{url:location.href,referrer:document.referrer}})});
+        const response=await fetch(config.origin+"/api/public/landing/"+config.workspaceSlug+"/"+config.pageSlug+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({consent:true,visitorToken:previous||undefined,source:{url:location.href,referrer:document.referrer}})});
         if(!response.ok)throw new Error("計測設定を読み込めませんでした");const result=await response.json();
         try{localStorage.setItem(consentKey,"true");localStorage.setItem(key,result.data.visitorToken)}catch{}
         document.open();document.write(result.data.html);document.close();

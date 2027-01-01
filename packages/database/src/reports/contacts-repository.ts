@@ -65,7 +65,6 @@ export class ContactsReportsRepository extends ReportsBatchRepository {
         FROM ${segments}
         LEFT JOIN ${segmentMemberships}
           ON ${segmentMemberships.workspaceId} = ${segments.workspaceId} AND ${segmentMemberships.segmentId} = ${segments.id}
-            AND ${segmentMemberships.source} = 'static'
         LEFT JOIN ${contacts}
           ON ${contacts.workspaceId} = ${segmentMemberships.workspaceId} AND ${contacts.id} = ${segmentMemberships.contactId}
         WHERE ${segments.workspaceId} = ${workspaceId} AND ${segments.kind} = 'static'
