@@ -1,3 +1,5 @@
+import { type AnyProcedureContract, ProcedureContract, type RouterContract } from "@orpc/contract";
+import { COMMON_ERROR_STATUSES, getOpenAPIMeta } from "@orpc/openapi";
 import { describe, expect, it } from "vitest";
 import type * as z from "zod";
 
@@ -5,10 +7,12 @@ import { contactListInputSchema, contactListResultSchema } from "@openengage/cor
 import { workspaceSchema } from "@openengage/core/workspaces";
 
 import { contract } from "./contract";
+import { errorStatuses } from "./shared/error-statuses";
+import { inputSchemaOf } from "./shared/input-schema";
 
 describe("oRPC contract schemas", () => {
   it("projects app bootstrap output to the session-safe client shape", () => {
-    const output = contract.app.bootstrap["~orpc"].outputSchema as z.ZodType;
+    const output = contract.app.bootstrap["~orpc"].outputSchemas?.[0] as z.ZodType;
 
     expect(
       output.parse({
@@ -37,7 +41,7 @@ describe("oRPC contract schemas", () => {
   it.each(["deals", "campaigns"] as const)(
     "keeps the shared report range refinements on %s input",
     (endpoint) => {
-      const schema = contract.reports[endpoint]["~orpc"].inputSchema as z.ZodType;
+      const schema = inputSchema(contract.reports[endpoint]);
 
       expect(schema.safeParse({ from: "2026-02-02", to: "2026-02-01" }).success).toBe(false);
       expect(schema.safeParse({ from: "2025-01-01", to: "2026-01-02" }).success).toBe(false);
@@ -103,7 +107,7 @@ describe("oRPC contract schemas", () => {
       { name: "日本語", definition: {}, allowedDomains: [], turnstileEnabled: false },
     ],
   ] as const)("allows %s input to omit slug", (_label, procedure, input) => {
-    const schema = procedure["~orpc"].inputSchema as z.ZodType;
+    const schema = inputSchema(procedure);
     expect(schema.safeParse(input).success).toBe(true);
   });
 
@@ -120,7 +124,7 @@ describe("oRPC contract schemas", () => {
       },
     ],
   ] as const)("keeps website.%s update slug explicit", (procedure, input) => {
-    const schema = contract.website[procedure]["~orpc"].inputSchema as z.ZodType;
+    const schema = inputSchema(contract.website[procedure]);
     expect(schema.safeParse(input).success).toBe(false);
   });
 
@@ -147,7 +151,7 @@ describe("oRPC contract schemas", () => {
       "signup",
     ],
   ] as const)("normalizes explicit resource slugs", (procedure, input, expected) => {
-    const schema = procedure["~orpc"].inputSchema as z.ZodType<{ slug: string }>;
+    const schema = inputSchema<{ slug: string }>(procedure);
     expect(schema.parse(input).slug).toBe(expected);
   });
 });
@@ -197,10 +201,27 @@ describe("v0.1 API contract", () => {
   });
 });
 
-interface RoutableProcedure {
-  "~orpc": { route: { method?: string; path?: string } };
+function inputSchema<Output = unknown>(procedure: AnyProcedureContract): z.ZodType<Output> {
+  return inputSchemaOf(procedure) as z.ZodType<Output>;
 }
 
-function expectRoute(procedure: RoutableProcedure, method: string, path: string): void {
-  expect(procedure["~orpc"].route).toMatchObject({ method, path });
+function expectRoute(procedure: AnyProcedureContract, method: string, path: string): void {
+  expect(getOpenAPIMeta(procedure)).toMatchObject({ method, path });
+}
+
+describe("error statuses", () => {
+  it("lists every error code a contract declares, and no others", () => {
+    const declared = new Set(
+      procedures(contract).flatMap((procedure) => Object.keys(procedure["~orpc"].errorMap)),
+    );
+    const listed = new Set(Object.keys(errorStatuses));
+    expect([...declared].filter((code) => !listed.has(code))).toEqual([]);
+    expect(
+      [...listed].filter((code) => !declared.has(code) && !(code in COMMON_ERROR_STATUSES)),
+    ).toEqual([]);
+  });
+});
+
+function procedures(router: RouterContract): AnyProcedureContract[] {
+  return router instanceof ProcedureContract ? [router] : Object.values(router).flatMap(procedures);
 }

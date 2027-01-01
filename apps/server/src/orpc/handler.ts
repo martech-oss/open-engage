@@ -3,6 +3,8 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { BatchHandlerPlugin } from "@orpc/server/plugins";
 import { createMiddleware } from "hono/factory";
 
+import { errorStatuses } from "@openengage/orpc";
+
 import type { AccessResolutionObserver } from "../auth/access";
 import type { AppEnvironment } from "../env";
 import { logError } from "../observability";
@@ -10,6 +12,7 @@ import { orpcRequestContext } from "./request-context";
 import { orpcRouter } from "./router";
 
 const handler = new RPCHandler(orpcRouter, {
+  errorStatuses,
   plugins: [new BatchHandlerPlugin({ maxSize: 10 })],
   interceptors: [
     onError((error) => {

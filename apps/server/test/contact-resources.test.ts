@@ -87,11 +87,11 @@ describe("contact resources over oRPC", () => {
 
     await expect(
       client.contacts.bulkUpdate({ contactIds: [contact.id], action: "archive" }),
-    ).rejects.toMatchObject({ code: "ARCHIVE_FORBIDDEN", status: 403 });
+    ).rejects.toMatchObject({ code: "ARCHIVE_FORBIDDEN", cause: { response: { status: 403 } } });
 
     await expect(
       client.contacts.bulkUpdate({ contactIds: [contact.id], action: "add_tag" }),
-    ).rejects.toMatchObject({ code: "RESOURCE_REQUIRED", status: 422 });
+    ).rejects.toMatchObject({ code: "RESOURCE_REQUIRED", cause: { response: { status: 422 } } });
 
     await expect(
       client.contacts.bulkUpdate({
@@ -107,7 +107,7 @@ describe("contact resources over oRPC", () => {
     await client.contacts.createTag({ name: "Dup", color: "#64748b" });
     await expect(
       client.contacts.createTag({ name: "Dup", color: "#64748b" }),
-    ).rejects.toMatchObject({ code: "TAG_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "TAG_CONFLICT", cause: { response: { status: 409 } } });
   });
 
   it("updates a tag name and color", async () => {
@@ -136,6 +136,6 @@ describe("contact resources over oRPC", () => {
     const tag = await client.contacts.createTag({ name: "Rename", color: "#64748b" });
     await expect(
       client.contacts.updateTag({ id: tag.id, name: "Keep", color: "#64748b" }),
-    ).rejects.toMatchObject({ code: "TAG_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "TAG_CONFLICT", cause: { response: { status: 409 } } });
   });
 });

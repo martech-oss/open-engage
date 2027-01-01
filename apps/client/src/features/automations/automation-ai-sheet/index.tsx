@@ -22,7 +22,6 @@ import { ResourceResolutionForm } from "./reference-selection";
 import type { AutomationAiSheetProps } from "./types";
 
 export type { AutomationAiSheetProps } from "./types";
-export { definitionDiff } from "./definition-diff";
 
 export function AutomationAiSheet(props: AutomationAiSheetProps): ReactNode {
   const { open, onOpenChange, mode, currentDefinition } = props;

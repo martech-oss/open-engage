@@ -1,20 +1,23 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
-import { TANSTACK_QUERY_OPERATION_CONTEXT_SYMBOL } from "@orpc/tanstack-query";
+import type { RouterContractClient } from "@orpc/contract";
+import {
+  TANSTACK_QUERY_OPERATION_CONTEXT_SYMBOL,
+  type TanstackQueryOperationContext,
+} from "@orpc/tanstack-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { contract } from "@openengage/orpc";
 
-import { createRpcBatchPlugin, rpcRequestMethod } from "./orpc-batching";
+import { createRpcBatchPlugin } from "./orpc-batching";
 
-const bindingFetch = vi.fn<(request: Request) => Promise<Response>>();
+const bindingFetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
-function createTestClient(): ContractRouterClient<typeof contract> {
-  const link = new RPCLink({
-    url: "https://client.example.test/api/rpc",
-    method: ({ context }) => rpcRequestMethod(context),
-    plugins: [createRpcBatchPlugin()],
+function createTestClient(scope?: () => unknown): RouterContractClient<typeof contract> {
+  const link = new RPCLink<TanstackQueryOperationContext>({
+    origin: "https://client.example.test",
+    url: "/api/rpc",
+    plugins: [createRpcBatchPlugin(scope)],
     fetch: bindingFetch,
   });
   return createORPCClient(link);
@@ -29,7 +32,7 @@ const queryCallOptions = {
   },
 };
 
-describe("oRPC GET batching", () => {
+describe("oRPC query batching", () => {
   beforeEach(() => {
     bindingFetch.mockReset();
     bindingFetch.mockImplementation(
@@ -41,7 +44,7 @@ describe("oRPC GET batching", () => {
     );
   });
 
-  it("combines four concurrent editor GET queries into one binding request", async () => {
+  it("combines four concurrent editor queries into one binding request", async () => {
     const orpc = createTestClient();
     await Promise.all([
       orpc.automations.getDraft({ id: "automation-1" }, queryCallOptions).catch(() => undefined),
@@ -51,10 +54,10 @@ describe("oRPC GET batching", () => {
     ]);
 
     expect(bindingFetch).toHaveBeenCalledOnce();
-    expect(new URL(bindingFetch.mock.calls[0]![0].url).pathname).toBe("/api/rpc/__batch__");
+    expect(new URL(bindingFetch.mock.calls[0]![0]).pathname).toBe("/api/rpc/__batch__");
   });
 
-  it("limits each GET batch to ten requests", async () => {
+  it("limits each batch to ten requests", async () => {
     const orpc = createTestClient();
     await Promise.all(
       Array.from({ length: 11 }, (_, index) =>
@@ -65,9 +68,9 @@ describe("oRPC GET batching", () => {
     );
 
     expect(bindingFetch).toHaveBeenCalledTimes(2);
-    for (const [request] of bindingFetch.mock.calls) {
-      expect(new URL(request.url).pathname).toBe("/api/rpc/__batch__");
-      expect(request.method).toBe("GET");
+    for (const [url, init] of bindingFetch.mock.calls) {
+      expect(new URL(url).pathname).toBe("/api/rpc/__batch__");
+      expect(init.method).toBe("POST");
     }
   });
 
@@ -81,10 +84,10 @@ describe("oRPC GET batching", () => {
     ]);
 
     expect(bindingFetch).toHaveBeenCalledTimes(2);
-    expect(
-      bindingFetch.mock.calls.map(([request]) => new URL(request.url).pathname).sort(),
-    ).toEqual(["/api/rpc/contacts/create", "/api/rpc/segments/create"]);
-    expect(bindingFetch.mock.calls.every(([request]) => request.method === "POST")).toBe(true);
+    expect(bindingFetch.mock.calls.map(([url]) => new URL(url).pathname).sort()).toEqual([
+      "/api/rpc/contacts/create",
+      "/api/rpc/segments/create",
+    ]);
   });
 
   it("does not batch file downloads", async () => {
@@ -95,8 +98,20 @@ describe("oRPC GET batching", () => {
     ]);
 
     expect(bindingFetch).toHaveBeenCalledTimes(2);
-    expect(bindingFetch.mock.calls.every(([request]) => !request.url.includes("/__batch__"))).toBe(
-      true,
-    );
+    expect(bindingFetch.mock.calls.every(([url]) => !url.includes("/__batch__"))).toBe(true);
+  });
+
+  it("never puts queries from different SSR requests in one batch", async () => {
+    // The scope is read once per call, in call order.
+    const inbound = [{ user: "first" }, { user: "second" }];
+    let reads = 0;
+    const orpc = createTestClient(() => inbound[Math.floor(reads++ / 2)]);
+    const pending = inbound.flatMap(() => [
+      orpc.segments.options(undefined, queryCallOptions).catch(() => undefined),
+      orpc.workspace.getEmailBrand(undefined, queryCallOptions).catch(() => undefined),
+    ]);
+    await Promise.all(pending);
+
+    expect(bindingFetch).toHaveBeenCalledTimes(2);
   });
 });

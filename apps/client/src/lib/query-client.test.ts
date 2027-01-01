@@ -1,3 +1,4 @@
+import { ORPCError, ResponseError } from "@orpc/client";
 import { dehydrate, hydrate, queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -62,7 +63,7 @@ describe("query client", () => {
     });
 
     const response = await handleRequest(({ router }) => {
-      expect(router.serverSsr?.isDehydrated()).toBe(true);
+      expect(router.serverSsr?.takeInitialHydrationScriptTags()).toBeDefined();
       expect(serverQueryClient.getQueryData(initialQuery.queryKey)).toEqual({
         value: "from-server",
       });
@@ -83,5 +84,41 @@ describe("query client", () => {
       value: "from-server",
     });
     expect(networkFetches).toBe(1);
+  });
+});
+
+describe("query retries", () => {
+  const response = (status: number) => ({ status, headers: {}, body: undefined });
+  it.each([
+    [
+      "a declared 4xx error",
+      new ORPCError("NOT_FOUND", { cause: new ResponseError({ response: response(404) }) }),
+      1,
+    ],
+    ["a 4xx answer from a proxy", new ResponseError({ response: response(403) }), 1],
+    [
+      "a 5xx error",
+      new ORPCError("INTERNAL_SERVER_ERROR", {
+        cause: new ResponseError({ response: response(500) }),
+      }),
+      2,
+    ],
+    ["a network failure", new TypeError("Failed to fetch"), 2],
+  ])("calls the server the right number of times after %s", async (_name, error, calls) => {
+    let attempts = 0;
+    const client = createQueryClient();
+    client.setQueryDefaults(["retry"], { retryDelay: 0 });
+    const queryFn = async () => {
+      attempts += 1;
+      throw error;
+    };
+    await expect(
+      client.fetchQuery({
+        queryKey: ["retry"],
+        queryFn,
+        retry: client.getDefaultOptions().queries!.retry!,
+      }),
+    ).rejects.toBe(error);
+    expect(attempts).toBe(calls);
   });
 });

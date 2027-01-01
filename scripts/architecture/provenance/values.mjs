@@ -1,4 +1,4 @@
-import { SyntaxKind, isIdentifier, isPropertyAccessExpression } from "typescript/unstable/ast";
+import { SyntaxKind, isIdentifier, isPropertyAccessExpression } from "typescript/ast";
 
 import { enclosingCallable, unwrapTransparentExpression } from "../syntax-utils.mjs";
 

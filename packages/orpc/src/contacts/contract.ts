@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -23,22 +24,22 @@ const contactCreateCommandSchema = contactCreateSchema.and(
 
 export const contactsContract = {
   list: oc
-    .route({ method: "GET", path: "/contacts" })
+    .meta(openapi({ method: "GET", path: "/contacts" }))
     .errors(workspaceErrors)
     .input(contactListInputSchema)
     .output(contactListResultSchema),
   get: oc
-    .route({ method: "GET", path: "/contacts/{id}" })
+    .meta(openapi({ method: "GET", path: "/contacts/{id}" }))
     .errors({ ...workspaceErrors, ...contactNotFoundError })
     .input(idInput)
     .output(contactSchema),
   timeline: oc
-    .route({ method: "GET", path: "/contacts/{id}/timeline" })
+    .meta(openapi({ method: "GET", path: "/contacts/{id}/timeline" }))
     .errors({ ...workspaceErrors, ...contactNotFoundError })
     .input(idInput)
     .output(z.array(contactTimelineEventSchema)),
   recordEvent: oc
-    .route({ method: "POST", path: "/contacts/{id}/events", successStatus: 202 })
+    .meta(openapi({ method: "POST", path: "/contacts/{id}/events", successStatus: 202 }))
     .errors({
       ...authedErrors,
       ...contactNotFoundError,
@@ -54,15 +55,13 @@ export const contactsContract = {
     )
     .output(z.object({ eventId: z.string(), enrollmentCount: z.number().int().nonnegative() })),
   create: oc
-    .route({ method: "POST", path: "/contacts", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/contacts", successStatus: 201 }))
     .errors({
       ...authedErrors,
       CONTACT_CONFLICT: {
-        status: 409,
         message: "同じメールアドレスまたは外部IDの連絡先が既に存在します",
       },
       CONTACT_RELATION_INVALID: {
-        status: 422,
         message: "指定された連絡先の関連先が無効です",
         data: z.object({ field: z.enum(["tagId", "segmentId", "companyId"]) }),
       },
@@ -70,19 +69,18 @@ export const contactsContract = {
     .input(contactCreateCommandSchema)
     .output(contactSchema),
   update: oc
-    .route({ method: "PATCH", path: "/contacts/{id}" })
+    .meta(openapi({ method: "PATCH", path: "/contacts/{id}" }))
     .errors({
       ...authedErrors,
       ...contactNotFoundError,
       CONTACT_ARCHIVED: {
-        status: 409,
         message: "アーカイブ済みの連絡先は編集できません",
       },
     })
     .input(contactUpdateSchema.extend({ id: z.string().min(1) }))
     .output(contactSchema),
   archive: oc
-    .route({ method: "POST", path: "/contacts/{id}/archive" })
+    .meta(openapi({ method: "POST", path: "/contacts/{id}/archive" }))
     .errors({ ...authedErrors, ...contactNotFoundError })
     .input(idInput)
     .output(ackSchema),

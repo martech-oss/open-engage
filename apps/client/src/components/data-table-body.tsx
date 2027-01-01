@@ -1,13 +1,14 @@
-import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
+import { flexRender, type ReactTable, type RowData } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
+import type { DataTableFeatures } from "./data-table-features";
 import { findDataTableColumn, type DataTableColumn } from "./data-table-types";
 
-export function DataTableBody<T>({
+export function DataTableBody<T extends RowData>({
   table,
   columns,
   loading,
@@ -16,7 +17,7 @@ export function DataTableBody<T>({
   showColumnVisibility,
   onRowClick,
 }: {
-  table: TanstackTable<T>;
+  table: ReactTable<DataTableFeatures, T>;
   columns: DataTableColumn<T>[];
   loading: boolean;
   skeletonRowCount: number;

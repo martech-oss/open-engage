@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import { subscriptionTopicRowSchema } from "@openengage/core/consent";
@@ -7,14 +8,14 @@ import { authedErrors, workspaceErrors } from "../shared/errors";
 
 export const consentContract = {
   listTopics: oc
-    .route({ method: "GET", path: "/subscription-topics" })
+    .meta(openapi({ method: "GET", path: "/subscription-topics" }))
     .errors(workspaceErrors)
     .output(z.array(subscriptionTopicRowSchema)),
   createTopic: oc
-    .route({ method: "POST", path: "/subscription-topics", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/subscription-topics", successStatus: 201 }))
     .errors({
       ...authedErrors,
-      TOPIC_CONFLICT: { status: 409, message: "同じスラッグのTopicが既に存在します" },
+      TOPIC_CONFLICT: { message: "同じスラッグのTopicが既に存在します" },
     })
     .input(
       z.object({

@@ -1,6 +1,11 @@
-import { createORPCClient } from "@orpc/client";
-import type { ContractRouterClient } from "@orpc/contract";
-import { OpenAPILink } from "@orpc/openapi-client/fetch";
+import {
+  createORPCClient,
+  createORPCErrorFromJson,
+  isORPCErrorJson,
+  ResponseError,
+} from "@orpc/client";
+import type { RouterContractClient } from "@orpc/contract";
+import { OpenAPILink } from "@orpc/openapi/fetch";
 
 import { contract } from "@openengage/orpc";
 
@@ -15,20 +20,34 @@ export interface OpenEngageClientOptions {
   fetch?: typeof fetch;
 }
 
-export type OpenEngageClient = ContractRouterClient<typeof contract>;
+export type OpenEngageClient = RouterContractClient<typeof contract>;
 
 export function createOpenEngageClient(options: OpenEngageClientOptions): OpenEngageClient {
   const link = new OpenAPILink(contract, {
-    url: new URL("/api/v1", options.baseUrl).toString(),
+    origin: new URL(options.baseUrl).origin,
+    url: "/api/v1",
     headers: { authorization: `Bearer ${options.apiKey}` },
+    // The REST error body carries `status` next to oRPC's own fields. oRPC reads a body with any
+    // other field as malformed, so take it out first; the status stays on the response.
+    errorResponseBodyDecoder: (body, response, defaultError) => {
+      if (typeof body !== "object" || body === null || !("status" in body)) return defaultError();
+      const { status: _, ...error } = body;
+      if (!isORPCErrorJson(error)) return defaultError();
+      return createORPCErrorFromJson(error, {
+        cause: new ResponseError({
+          response: { status: response.status, headers: response.headers, body },
+        }),
+      });
+    },
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return createORPCClient(link);
 }
 
 // Error helpers for consumers: every declared contract error surfaces as a
-// typed ORPCError with `defined: true` and its contract code.
-export { isDefinedError, ORPCError, safe } from "@orpc/client";
+// typed ORPCError with `defined: true` and its contract code. Its `cause` is the
+// ResponseError that holds the HTTP response, including the status.
+export { isDefinedError, ORPCError, ResponseError, safe } from "@orpc/client";
 
 // Contract value/type re-exports so SDK consumers need only this package.
 export { contract } from "@openengage/orpc";

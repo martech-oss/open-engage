@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import { workspaceSchema } from "@openengage/core/workspaces";
@@ -25,7 +26,7 @@ export type AppBootstrap = z.infer<typeof appBootstrapSchema>;
 
 export const appContract = {
   bootstrap: oc
-    .route({ method: "GET", path: "/app/bootstrap" })
+    .meta(openapi({ method: "GET", path: "/app/bootstrap" }))
     .errors(sessionErrors)
     .output(appBootstrapSchema),
 };

@@ -12,7 +12,10 @@ describe("Deals CRM", () => {
 
     await expect(
       client.deals.updatePipeline({ id: original.id, isDefault: false }),
-    ).rejects.toMatchObject({ code: "DEFAULT_DEAL_PIPELINE_REQUIRED", status: 409 });
+    ).rejects.toMatchObject({
+      code: "DEFAULT_DEAL_PIPELINE_REQUIRED",
+      cause: { response: { status: 409 } },
+    });
 
     const replacement = await client.deals.createPipeline({ name: "Replacement" });
     await client.deals.updatePipeline({ id: replacement.id, isDefault: true });
@@ -162,7 +165,7 @@ describe("Deals CRM", () => {
 
     await expect(client.deals.move({ id: created.id, stageId: uuidv7() })).rejects.toMatchObject({
       code: "INVALID_DEAL_STAGE",
-      status: 422,
+      cause: { response: { status: 422 } },
     });
     await expect(
       client.deals.move({ id: created.id, stageId: secondStage.id }),
@@ -206,7 +209,7 @@ describe("Deals CRM", () => {
     await expect(client.deals.archive({ id: created.id })).resolves.toEqual({ ok: true });
     await expect(client.deals.get({ id: created.id })).rejects.toMatchObject({
       code: "DEAL_NOT_FOUND",
-      status: 404,
+      cause: { response: { status: 404 } },
     });
     await expect(client.deals.listTasks({ status: "all" })).resolves.toEqual([]);
   });
@@ -273,7 +276,7 @@ describe("Deals CRM", () => {
 
     await expect(client.deals.archivePipeline({ id: defaultPipeline.id })).rejects.toMatchObject({
       code: "LAST_DEAL_PIPELINE",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
 
     const inbound = await client.deals.createPipeline({ name: "インバウンド" });
@@ -291,7 +294,7 @@ describe("Deals CRM", () => {
 
     await expect(client.deals.createPipeline({ name: "インバウンド" })).rejects.toMatchObject({
       code: "DEAL_PIPELINE_CONFLICT",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
 
     const hiring = await client.deals.createPipeline({
@@ -347,10 +350,10 @@ describe("Deals CRM", () => {
           probability: stage.probability,
         })),
       }),
-    ).rejects.toMatchObject({ code: "DEAL_STAGE_IN_USE", status: 409 });
+    ).rejects.toMatchObject({ code: "DEAL_STAGE_IN_USE", cause: { response: { status: 409 } } });
     await expect(client.deals.archivePipeline({ id: inbound.id })).rejects.toMatchObject({
       code: "DEAL_PIPELINE_IN_USE",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
 
     await expect(client.deals.archivePipeline({ id: hiring.id })).resolves.toEqual({ ok: true });
@@ -363,7 +366,7 @@ describe("Deals CRM", () => {
     ]);
     await expect(client.deals.archivePipeline({ id: inbound.id })).rejects.toMatchObject({
       code: "LAST_DEAL_PIPELINE",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
   });
 });

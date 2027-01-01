@@ -1,10 +1,10 @@
 import { type OpenEngageDatabase } from "@openengage/database/client";
 import { IdempotencyRepository } from "@openengage/database/platform";
-import { automationsContract } from "@openengage/orpc";
+import { automationsContract, inputSchemaOf } from "@openengage/orpc";
 
 import type { McpWorkspaceContext } from "./types";
 
-const payloadSchema = automationsContract.startRun["~orpc"].inputSchema!;
+const payloadSchema = inputSchemaOf(automationsContract.startRun);
 
 export async function createAutomationRunConfirmation(
   database: OpenEngageDatabase,

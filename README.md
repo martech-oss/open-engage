@@ -216,7 +216,7 @@ React Queryのキャッシュを温め、コンポーネント側は`Route.useLo
 
 ## 必要環境
 
-- Node.js 22.12以上
+- Node.js 22.19以上
 - pnpm 11
 - Cloudflareアカウント
 - Workers Paidプラン
@@ -396,6 +396,10 @@ pnpm db:migrate:remote
 pnpm deploy
 ```
 
+`/api/rpc`の通信形式はoRPCのメジャーバージョンごとに異なり、互換性がありません。oRPC 1から2へ上げる
+デプロイでは、`openengage-server`の更新から`openengage`の更新までの間、管理画面のデータ取得が失敗します。
+利用の少ない時間に実施し、開いたままの管理画面は再読み込みしてください。`/api/v1`と`/api/mcp`は影響を受けません。
+
 通常の`pnpm deploy`は`openengage-server` → `openengage-agent` → `openengage`の順でデプロイします。
 Server → Agentは`AGENT_APP`の一方向Bindingのみで、AgentからServerへの逆Bindingは存在しないため、
 初回デプロイでも特別な順序は不要です。`create-openengage`は`pnpm --filter @openengage/agent deploy:bootstrap`
@@ -540,7 +544,7 @@ email,external_id,first_name,last_name,phone,stage
 APIはoRPC contract(`packages/orpc`)を単一の正本として、同じprocedureを2つの入口で提供します。
 
 - `/api/rpc`: 管理画面用のRPCエンドポイント(TanStack Queryとの統合に使用)
-- `/api/v1`: SDK・外部連携用のREST(OpenAPI)エンドポイント。contractの`.route()`メタデータから提供
+- `/api/v1`: SDK・外部連携用のREST(OpenAPI)エンドポイント。contractの`openapi()`メタデータから提供
 
 JSON APIの面に手書きのRESTハンドラは存在しません。エンドポイントの追加はcontractへのprocedure追加だけで、
 両方の入口とOpenAPIドキュメント、SDKの型に同時に反映されます。
@@ -552,6 +556,8 @@ Workerのメモリへ展開し、シリアライザがレスポンスを占有�
 
 レスポンスはcamelCaseのDTOをそのまま返します(`{data: ...}`エンベロープはありません)。
 エラーは`{defined, code, status, message, data}`のJSONで、contractに宣言されたコードを返します。
+エラーコードを追加するときは、HTTPステータスを`packages/orpc/src/shared/error-statuses.ts`にも登録します
+(登録漏れはcontractのテストで検出されます)。
 
 OpenAPI:
 
@@ -665,7 +671,16 @@ await openengage.contacts.create({
 });
 
 // contractに宣言されたエラーは型付きで判別できます
-import { isDefinedError } from "openengage";
+import { isDefinedError, ResponseError } from "openengage";
+
+// HTTPステータスは、エラーのcauseが持つ応答から読みます
+try {
+  await openengage.contacts.create({ email: "person@example.com", customFields: {} });
+} catch (error) {
+  if (isDefinedError(error) && error.cause instanceof ResponseError) {
+    console.log(error.code, error.cause.response.status); // CONTACT_CONFLICT 409
+  }
+}
 ```
 
 APIキーはWorkspace限定で、D1にはSHA-256ハッシュだけを保存します。平文キーは作成時に一度だけ表示されます。

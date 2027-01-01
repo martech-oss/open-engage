@@ -3,25 +3,25 @@ packages:
   - packages/*
 
 catalog:
-  "@cloudflare/vite-plugin": ^1.48.0
-  "@cloudflare/workers-types": ^5.20260728.1
-  "@orpc/client": 1.14.13
-  "@orpc/contract": 1.14.13
-  "@orpc/openapi": 1.14.13
-  "@orpc/openapi-client": 1.14.13
-  "@orpc/server": 1.14.13
-  "@orpc/tanstack-query": 1.14.13
-  "@orpc/zod": 1.14.13
-  "@types/node": ^24.1.0
-  "@types/react": ^19.1.9
-  better-auth: ^1.6.25
-  drizzle-orm: ^0.45.2
-  hono: ^4.12.32
-  react: ^19.1.1
-  typescript: ^7.0.2
-  vitest: ^4.0.17
-  wrangler: ^4.115.0
-  zod: ^4.4.3
+  "@cloudflare/vite-plugin": ^1.72.4
+  "@cloudflare/workers-types": ^5.20261229.1
+  "@orpc/client": ^2.0.1
+  "@orpc/contract": ^2.0.1
+  "@orpc/json-schema": ^2.0.1
+  "@orpc/openapi": ^2.0.1
+  "@orpc/server": ^2.0.1
+  "@orpc/tanstack-query": ^2.0.1
+  "@orpc/zod": ^2.0.1
+  "@types/node": ^24.19.5
+  "@types/react": ^19.3.4
+  better-auth: ^1.7.32
+  drizzle-orm: ^0.45.4
+  hono: ^4.13.28
+  react: ^19.3.1
+  typescript: ^7.1.2
+  vitest: ^5.1.2
+  wrangler: ^4.177.0
+  zod: ^4.6.7
 
 onlyBuiltDependencies:
   - esbuild

@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
-import { projectsContract } from "@openengage/orpc";
+import { inputSchemaOf, projectsContract } from "@openengage/orpc";
 
 import { registerRpcTool } from "../rpc-tool";
 import type { McpToolContext } from "../types";
@@ -22,7 +22,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "create_project",
     "Create a project that can have a program definition and members.",
-    contract.create["~orpc"].inputSchema,
+    inputSchemaOf(contract.create),
     api.create,
   );
   registerRpcTool(
@@ -37,7 +37,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "get_project_program",
     "Read project details, editable and published program definitions, version history and allowed actions.",
-    contract.programGet["~orpc"].inputSchema,
+    inputSchemaOf(contract.programGet),
     api.programGet,
     read,
   );
@@ -45,21 +45,21 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "save_project_program",
     "Create or update the draft program definition using expectedRowVersion (0 for the first definition).",
-    contract.programSave["~orpc"].inputSchema,
+    inputSchemaOf(contract.programSave),
     api.programSave,
   );
   registerRpcTool(
     server,
     "publish_project_program",
     "Publish the reviewed program definition with its expectedRowVersion and confirmed=true. Existing members retain their definition version.",
-    contract.programPublish["~orpc"].inputSchema,
+    inputSchemaOf(contract.programPublish),
     api.programPublish,
   );
   registerRpcTool(
     server,
     "list_project_members",
     "Search and paginate program members by contact or status.",
-    contract.memberList["~orpc"].inputSchema,
+    inputSchemaOf(contract.memberList),
     api.memberList,
     read,
   );
@@ -67,7 +67,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "mutate_project_member",
     "Register or advance a member using an idempotencyKey. Corrections require mode=correction, source=manual and a reason; expectedRevision detects stale updates.",
-    contract.memberMutate["~orpc"].inputSchema,
+    inputSchemaOf(contract.memberMutate),
     api.memberMutate,
     { idempotent: true },
   );
@@ -75,7 +75,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "import_project_members",
     "Accept a resumable CSV import (max 1000 rows) using an idempotencyKey. Returns jobId and progress; poll get_project_member_import for row errors. Changed CSV with the same key conflicts.",
-    contract.memberImport["~orpc"].inputSchema,
+    inputSchemaOf(contract.memberImport),
     api.memberImport,
     { idempotent: true },
   );
@@ -83,7 +83,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "get_project_member_import",
     "Read CSV import progress and ordered row results using the accepted jobId.",
-    contract.memberImportGet["~orpc"].inputSchema,
+    inputSchemaOf(contract.memberImportGet),
     api.memberImportGet,
     read,
   );
@@ -91,7 +91,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "get_project_member_history",
     "Read a member's status transitions and corrections.",
-    contract.memberHistory["~orpc"].inputSchema,
+    inputSchemaOf(contract.memberHistory),
     api.memberHistory,
     read,
   );
@@ -99,7 +99,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "get_project_program_cohort",
     "Measure success for the joined-at cohort [from,to) as of asOf, including time to first success.",
-    contract.programCohort["~orpc"].inputSchema,
+    inputSchemaOf(contract.programCohort),
     api.programCohort,
     read,
   );
@@ -107,7 +107,7 @@ export function registerProjectTools(server: McpServer, context: McpToolContext)
     server,
     "bind_project_program_form",
     "Set or remove an explicit published program binding for a form with confirmed=true; binding=null removes it.",
-    contract.programBindForm["~orpc"].inputSchema,
+    inputSchemaOf(contract.programBindForm),
     api.programBindForm,
   );
 }

@@ -6,19 +6,21 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-function splitClientVendorChunk(id: string): string | undefined {
-  const normalizedId = id.replaceAll("\\", "/");
-  if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(normalizedId)) {
-    return "vendor-react";
-  }
-  if (normalizedId.includes("/node_modules/better-auth/")) {
-    return "vendor-auth";
-  }
-  if (normalizedId.includes("/node_modules/zod/")) {
-    return "vendor-zod";
-  }
-  return undefined;
-}
+const inPackages = (names: string) => new RegExp(`[\\\\/]node_modules[\\\\/](?:${names})[\\\\/]`);
+
+/** Every page loads the TanStack runtime, so one chunk avoids dozens of tiny shared files. */
+const clientVendorChunks = [
+  { name: "vendor-react", test: inPackages("react|react-dom|scheduler"), priority: 30 },
+  {
+    name: "vendor-tanstack",
+    test: inPackages(
+      "@tanstack[\\\\/](?:history|store|query-core|router-core|router-ssr-query-core|start-client-core|react-(?:query|router|router-ssr-query|start|start-client|store))",
+    ),
+    priority: 25,
+  },
+  { name: "vendor-auth", test: inPackages("better-auth"), priority: 20 },
+  { name: "vendor-zod", test: inPackages("zod"), priority: 20 },
+];
 
 export default defineConfig({
   resolve: {
@@ -29,9 +31,9 @@ export default defineConfig({
   environments: {
     client: {
       build: {
-        rollupOptions: {
+        rolldownOptions: {
           output: {
-            manualChunks: splitClientVendorChunk,
+            codeSplitting: { groups: clientVendorChunks },
           },
         },
       },

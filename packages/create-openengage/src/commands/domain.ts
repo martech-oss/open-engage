@@ -13,7 +13,7 @@ export async function runAddDomainCommand(): Promise<void> {
     message: "Custom domain",
     placeholder: "ma.example.com",
     validate: (value) =>
-      /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value) ? undefined : "Enter a hostname",
+      /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value ?? "") ? undefined : "Enter a hostname",
   });
   if (isCancel(domainAnswer)) return abort();
   const configPath = resolve(process.cwd(), "apps/client/wrangler.jsonc");

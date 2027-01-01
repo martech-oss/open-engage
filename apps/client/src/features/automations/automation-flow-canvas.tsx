@@ -71,6 +71,7 @@ export default function AutomationFlowCanvas({
         onNodeClick={(_, node) => builder.selectNode(node.id)}
         onPaneClick={() => builder.selectNode(null)}
         fitView
+        forceColorMode="light"
         deleteKeyCode={null}
       >
         <Background color="var(--color-border)" gap={24} />

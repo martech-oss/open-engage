@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ORPCError } from "@orpc/server";
 import * as z from "zod";
 
+import { errorStatus } from "@openengage/orpc";
+
 import { jsonResult } from "./result";
 
 interface RpcToolOptions {
@@ -45,7 +47,11 @@ export function registerRpcTool<Input>(
       } catch (error) {
         if (!(error instanceof ORPCError)) throw error;
         return {
-          ...jsonResult({ code: error.code, status: error.status, message: error.message }),
+          ...jsonResult({
+            code: error.code,
+            status: errorStatus(error.code),
+            message: error.message,
+          }),
           isError: true,
         };
       }

@@ -14,7 +14,8 @@ function emptyValue(schema: any): any {
     const nullable = schema.anyOf.find((s: any) => s.type === "null");
     return emptyValue(nullable ?? schema.anyOf[0]);
   }
-  if (schema.type === "null") return null;
+  if (schema.type === "null" || (Array.isArray(schema.type) && schema.type.includes("null")))
+    return null;
   if (schema.type === "object")
     return Object.fromEntries(
       Object.entries(schema.properties ?? {})

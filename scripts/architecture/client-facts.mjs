@@ -14,7 +14,7 @@ import {
   isPropertyAccessExpression,
   isShorthandPropertyAssignment,
   isSpreadAssignment,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 import { staticString, unwrapTransparentExpression, staticPropertyName } from "./syntax-utils.mjs";
 

@@ -1,12 +1,4 @@
-import {
-  applyEdgeChanges,
-  applyNodeChanges,
-  type Connection,
-  type Edge,
-  type EdgeChange,
-  type Node,
-  type NodeChange,
-} from "@xyflow/react";
+import type { Connection, Edge, Node, OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 
 import type {
@@ -69,9 +61,9 @@ export function useAutomationBuilder(
     [definition.edges],
   );
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const changed = applyNodeChanges(changes, flowNodes);
+  const onNodesChange = useCallback<OnNodesChange>(
+    (changes) => {
+      const changed = changes.applyTo(flowNodes);
       onDefinitionChange({
         ...definition,
         nodes: definition.nodes.map((node) => {
@@ -82,9 +74,9 @@ export function useAutomationBuilder(
     },
     [definition, flowNodes, onDefinitionChange],
   );
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      const changed = applyEdgeChanges(changes, flowEdges);
+  const onEdgesChange = useCallback<OnEdgesChange>(
+    (changes) => {
+      const changed = changes.applyTo(flowEdges);
       onDefinitionChange({ ...definition, edges: changed.map(toAutomationEdge) });
     },
     [definition, flowEdges, onDefinitionChange],

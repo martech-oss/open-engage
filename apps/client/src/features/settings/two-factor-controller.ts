@@ -22,8 +22,8 @@ export function useTwoFactorController() {
       const result = await authClient.twoFactor.enable({ password, issuer: "OpenEngage" });
       if (result.error) {
         setError(result.error.message ?? "TOTPを開始できませんでした");
-      } else if (result.data) {
-        setSetup(result.data);
+      } else if (result.data?.method === "totp") {
+        setSetup({ totpURI: result.data.totpURI, backupCodes: result.data.backupCodes });
       }
     } catch (cause) {
       setError(getErrorMessage(cause, "TOTPを開始できませんでした"));

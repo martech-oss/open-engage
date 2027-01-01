@@ -40,7 +40,7 @@ describe("accounts over oRPC", () => {
 
     await expect(
       client.companies.update({ id: created.id, domain: "not a domain" }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST", status: 400 });
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", cause: { response: { status: 400 } } });
     await expect(client.companies.get({ id: created.id })).resolves.toMatchObject({
       domain: "globex.example",
     });
@@ -57,7 +57,7 @@ describe("accounts over oRPC", () => {
 
     await expect(client.companies.get({ id: hidden.id })).rejects.toMatchObject({
       code: "COMPANY_NOT_FOUND",
-      status: 404,
+      cause: { response: { status: 404 } },
       defined: true,
     });
   });
@@ -112,7 +112,10 @@ describe("accounts over oRPC", () => {
         contactId: uuidv7(),
         isPrimary: false,
       }),
-    ).rejects.toMatchObject({ code: "COMPANY_CONTACT_NOT_FOUND", status: 404 });
+    ).rejects.toMatchObject({
+      code: "COMPANY_CONTACT_NOT_FOUND",
+      cause: { response: { status: 404 } },
+    });
   });
 
   it("rejects a write from a role below marketer", async () => {
@@ -120,7 +123,7 @@ describe("accounts over oRPC", () => {
 
     await expect(client.companies.create({ name: "Readonly Co" })).rejects.toMatchObject({
       code: "FORBIDDEN",
-      status: 403,
+      cause: { response: { status: 403 } },
     });
   });
 

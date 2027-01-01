@@ -18,7 +18,7 @@ import {
   isSetAccessorDeclaration,
   isStringLiteral,
   isTypeAssertion,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 
 export function classMemberName(name) {
   if (!name) return undefined;

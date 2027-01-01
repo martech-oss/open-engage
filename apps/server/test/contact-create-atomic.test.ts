@@ -1,4 +1,4 @@
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -19,7 +19,7 @@ import type { contract } from "@openengage/orpc";
 
 import { seedWorkspaceClient } from "./factory";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = RouterContractClient<typeof contract>;
 type CreateCommand = Parameters<Client["contacts"]["create"]>[0] & {
   tagId?: string;
   segmentId?: string;
@@ -211,7 +211,7 @@ describe("atomic contact creation with initial relations", () => {
       } as CreateCommand),
     ).rejects.toMatchObject({
       code: "CONTACT_RELATION_INVALID",
-      status: 422,
+      cause: { response: { status: 422 } },
       data: { field },
     });
 
@@ -233,7 +233,10 @@ describe("atomic contact creation with initial relations", () => {
     try {
       await expect(
         primary.client.contacts.create({ email, customFields: {}, tagId } as CreateCommand),
-      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR", status: 500 });
+      ).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+        cause: { response: { status: 500 } },
+      });
       expect(await workspaceWriteCounts(primary.workspaceId)).toEqual(before);
       await expect(contactCountByEmail(primary.workspaceId, email)).resolves.toBe(0);
     } finally {
@@ -254,7 +257,7 @@ describe("atomic contact creation with initial relations", () => {
         segmentId,
         companyId,
       } as CreateCommand),
-    ).rejects.toMatchObject({ code: "CONTACT_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "CONTACT_CONFLICT", cause: { response: { status: 409 } } });
 
     expect(await workspaceWriteCounts(primary.workspaceId)).toEqual(before);
     await expect(contactCountByEmail(primary.workspaceId, email)).resolves.toBe(1);

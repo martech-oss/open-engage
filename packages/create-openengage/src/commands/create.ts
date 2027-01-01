@@ -18,11 +18,12 @@ import {
 import { abort } from "../shared";
 
 export async function runCreateCommand(directoryArgument?: string): Promise<void> {
+  const defaultDirectory = directoryArgument ?? "openengage";
   const directoryAnswer = await text({
     message: "Project directory",
     placeholder: "openengage",
-    defaultValue: directoryArgument ?? "openengage",
-    validate: (value) => (!value.trim() ? "Directory is required" : undefined),
+    defaultValue: defaultDirectory,
+    validate: (value) => ((value || defaultDirectory).trim() ? undefined : "Directory is required"),
   });
   if (isCancel(directoryAnswer)) return abort();
   const appUrlAnswer = await text({
@@ -30,7 +31,7 @@ export async function runCreateCommand(directoryArgument?: string): Promise<void
     placeholder: "https://ma.example.com",
     validate: (value) => {
       try {
-        return new URL(value).protocol === "https:" ? undefined : "HTTPS is required";
+        return new URL(value ?? "").protocol === "https:" ? undefined : "HTTPS is required";
       } catch {
         return "Enter a valid URL";
       }
@@ -43,15 +44,20 @@ export async function runCreateCommand(directoryArgument?: string): Promise<void
     placeholder: defaultSendingDomain,
     defaultValue: defaultSendingDomain,
     validate: (value) =>
-      /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value) ? undefined : "Enter a valid domain",
+      /^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value || defaultSendingDomain)
+        ? undefined
+        : "Enter a valid domain",
   });
   if (isCancel(sendingDomainAnswer)) return abort();
+  const defaultFromEmail = `notifications@${String(sendingDomainAnswer)}`;
   const transactionalFromEmail = await text({
     message: "Transactional from address",
-    placeholder: `notifications@${String(sendingDomainAnswer)}`,
-    defaultValue: `notifications@${String(sendingDomainAnswer)}`,
+    placeholder: defaultFromEmail,
+    defaultValue: defaultFromEmail,
     validate: (value) =>
-      value.toLowerCase().endsWith(`@${String(sendingDomainAnswer).toLowerCase()}`)
+      (value || defaultFromEmail)
+        .toLowerCase()
+        .endsWith(`@${String(sendingDomainAnswer).toLowerCase()}`)
         ? undefined
         : "The address must use the Email Sending domain",
   });
@@ -59,7 +65,7 @@ export async function runCreateCommand(directoryArgument?: string): Promise<void
   const transactionalFromName = await text({
     message: "Transactional from name",
     defaultValue: "OpenEngage",
-    validate: (value) => (value.trim() ? undefined : "Sender name is required"),
+    validate: (value) => ((value || "OpenEngage").trim() ? undefined : "Sender name is required"),
   });
   if (isCancel(transactionalFromName)) return abort();
   const provisionAnswer = await confirm({

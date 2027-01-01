@@ -1,4 +1,5 @@
-import { getContractRouter, isContractProcedure } from "@orpc/contract";
+import { getRouterContract, ProcedureContract } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 
 import { contract } from "@openengage/orpc";
 
@@ -9,8 +10,8 @@ export const previewWriteMessage = "表示確認用プレビューでは保存�
 
 /** A read is whatever the contract serves over GET; anything else would write in the real app. */
 function isRead(path: readonly string[]): boolean {
-  const procedure = getContractRouter(contract, path);
-  return isContractProcedure(procedure) && procedure["~orpc"].route.method === "GET";
+  const procedure = getRouterContract(contract, path);
+  return procedure instanceof ProcedureContract && getOpenAPIMeta(procedure)?.method === "GET";
 }
 function read(path: string, input: unknown) {
   try {

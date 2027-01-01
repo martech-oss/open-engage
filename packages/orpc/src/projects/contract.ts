@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -34,8 +35,8 @@ const briefIdInput = idInput.extend(expectedRowVersionInput);
 
 const costErrors = {
   ...authedErrors,
-  PROJECT_NOT_FOUND: { status: 404, message: "Projectまたは費用が見つかりません" },
-  COST_CONFLICT: { status: 409, message: "同じ費用IDで異なる内容は登録できません" },
+  PROJECT_NOT_FOUND: { message: "Projectまたは費用が見つかりません" },
+  COST_CONFLICT: { message: "同じ費用IDで異なる内容は登録できません" },
 };
 const costIdInput = idInput.extend({ costId: z.uuid() });
 
@@ -46,31 +47,31 @@ export const projectsContract = {
   ...projectCloneContract,
   ...variablesContract,
   listCosts: oc
-    .route({ method: "GET", path: "/projects/{id}/costs" })
+    .meta(openapi({ method: "GET", path: "/projects/{id}/costs" }))
     .errors(costErrors)
     .input(idInput)
     .output(z.array(campaignCostSchema)),
   createCost: oc
-    .route({ method: "POST", path: "/projects/{id}/costs", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/costs", successStatus: 201 }))
     .errors(costErrors)
     .input(campaignCostInputSchema.extend(costIdInput.shape))
     .output(ackSchema),
   updateCost: oc
-    .route({ method: "PUT", path: "/projects/{id}/costs/{costId}" })
+    .meta(openapi({ method: "PUT", path: "/projects/{id}/costs/{costId}" }))
     .errors(costErrors)
     .input(campaignCostInputSchema.extend(costIdInput.shape))
     .output(ackSchema),
   deleteCost: oc
-    .route({ method: "DELETE", path: "/projects/{id}/costs/{costId}" })
+    .meta(openapi({ method: "DELETE", path: "/projects/{id}/costs/{costId}" }))
     .errors(costErrors)
     .input(costIdInput)
     .output(ackSchema),
   list: oc
-    .route({ method: "GET", path: "/projects" })
+    .meta(openapi({ method: "GET", path: "/projects" }))
     .errors(workspaceErrors)
     .output(z.array(projectRowSchema)),
   create: oc
-    .route({ method: "POST", path: "/projects", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/projects", successStatus: 201 }))
     .errors(authedErrors)
     .input(
       z.object({
@@ -84,12 +85,11 @@ export const projectsContract = {
     )
     .output(z.object({ id: z.string() })),
   addItem: oc
-    .route({ method: "POST", path: "/projects/{id}/items" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/items" }))
     .errors({
       ...authedErrors,
-      PROJECT_NOT_FOUND: { status: 404, message: "Projectが見つかりません" },
+      PROJECT_NOT_FOUND: { message: "Projectが見つかりません" },
       PROJECT_BRIEF_MANAGED: {
-        status: 409,
         message: "施策ブリーフ管理中のProjectにはこの経路でリンクできません",
       },
     })
@@ -102,20 +102,20 @@ export const projectsContract = {
     )
     .output(z.object({ added: z.boolean() })),
   briefList: oc
-    .route({ method: "GET", path: "/projects/briefs" })
+    .meta(openapi({ method: "GET", path: "/projects/briefs" }))
     .errors(workspaceErrors)
     .output(z.array(projectBriefSummarySchema)),
   briefOptions: oc
-    .route({ method: "GET", path: "/projects/briefs/options" })
+    .meta(openapi({ method: "GET", path: "/projects/briefs/options" }))
     .errors(workspaceErrors)
     .output(z.object({ members: z.array(projectMemberOptionSchema) })),
   briefGet: oc
-    .route({ method: "GET", path: "/projects/{id}/brief" })
+    .meta(openapi({ method: "GET", path: "/projects/{id}/brief" }))
     .errors({ ...workspaceErrors, ...projectBriefNotFoundError })
     .input(idInput)
     .output(projectBriefDetailSchema),
   briefCreate: oc
-    .route({ method: "POST", path: "/projects/briefs", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/projects/briefs", successStatus: 201 }))
     .errors({
       ...authedErrors,
       ...projectBriefMemberError,
@@ -123,7 +123,7 @@ export const projectsContract = {
     .input(projectBriefDraftInputSchema)
     .output(z.object({ id: z.string() })),
   briefUpdate: oc
-    .route({ method: "PATCH", path: "/projects/{id}/brief" })
+    .meta(openapi({ method: "PATCH", path: "/projects/{id}/brief" }))
     .errors({
       ...authedErrors,
       ...projectBriefNotFoundError,
@@ -135,7 +135,7 @@ export const projectsContract = {
     )
     .output(ackSchema),
   briefGenerate: oc
-    .route({ method: "POST", path: "/projects/briefs/generate" })
+    .meta(openapi({ method: "POST", path: "/projects/briefs/generate" }))
     .errors({
       ...authedErrors,
       ...aiGenerationErrors("AIが有効な施策ブリーフを生成できませんでした"),
@@ -143,7 +143,7 @@ export const projectsContract = {
     .input(generateMarketingBriefInputSchema)
     .output(marketingBriefGenerationResultSchema),
   briefSubmit: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/submit" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/submit" }))
     .errors({
       ...authedErrors,
       ...projectBriefNotFoundError,
@@ -153,17 +153,17 @@ export const projectsContract = {
     .input(briefIdInput)
     .output(ackSchema),
   briefApprove: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/approve" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/approve" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(briefIdInput.extend({ comment: z.string().trim().max(2_000).default("") }))
     .output(ackSchema),
   briefReject: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/reject" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/reject" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(briefIdInput.extend({ comment: z.string().trim().min(1).max(2_000) }))
     .output(ackSchema),
   briefWithdraw: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/withdraw" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/withdraw" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(
       briefIdInput.extend({
@@ -172,27 +172,27 @@ export const projectsContract = {
     )
     .output(ackSchema),
   briefReopen: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/reopen" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/reopen" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(briefIdInput)
     .output(ackSchema),
   briefComplete: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/complete" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/complete" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(briefIdInput)
     .output(ackSchema),
   briefArchive: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/archive" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/archive" }))
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(briefIdInput)
     .output(ackSchema),
   briefAddItem: oc
-    .route({ method: "POST", path: "/projects/{id}/brief/items" })
+    .meta(openapi({ method: "POST", path: "/projects/{id}/brief/items" }))
     .errors({
       ...authedErrors,
       ...projectBriefNotFoundError,
       ...projectBriefStateErrors,
-      PROJECT_RESOURCE_NOT_FOUND: { status: 404, message: "リンク対象が見つかりません" },
+      PROJECT_RESOURCE_NOT_FOUND: { message: "リンク対象が見つかりません" },
     })
     .input(
       idInput.extend({
@@ -203,7 +203,9 @@ export const projectsContract = {
     )
     .output(z.object({ added: z.boolean() })),
   briefRemoveItem: oc
-    .route({ method: "DELETE", path: "/projects/{id}/brief/items/{resourceType}/{resourceId}" })
+    .meta(
+      openapi({ method: "DELETE", path: "/projects/{id}/brief/items/{resourceType}/{resourceId}" }),
+    )
     .errors({ ...authedErrors, ...projectBriefNotFoundError, ...projectBriefStateErrors })
     .input(
       idInput.extend({

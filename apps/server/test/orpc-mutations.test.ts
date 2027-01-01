@@ -1,4 +1,4 @@
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +7,7 @@ import type { contract } from "@openengage/orpc";
 
 import { createFixtureClient, seedWorkspaceClient } from "./factory";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = RouterContractClient<typeof contract>;
 type SegmentWrite = "create" | "update";
 
 const segmentWrites = ["create", "update"] as const satisfies readonly SegmentWrite[];
@@ -35,7 +35,7 @@ describe("oRPC mutations", () => {
 
       await expect(callSegmentWrite(client, operation)).rejects.toMatchObject({
         code: "SEGMENT_CONFLICT",
-        status: 409,
+        cause: { response: { status: 409 } },
       });
     },
   );
@@ -53,7 +53,7 @@ describe("oRPC mutations", () => {
 
     await expect(callSegmentWrite(client, operation)).rejects.toMatchObject({
       code: "INTERNAL_SERVER_ERROR",
-      status: 500,
+      cause: { response: { status: 500 } },
     });
   });
 
@@ -62,7 +62,7 @@ describe("oRPC mutations", () => {
     await callSegmentWrite(client, "create");
     await expect(callSegmentWrite(client, "create")).rejects.toMatchObject({
       code: "SEGMENT_CONFLICT",
-      status: 409,
+      cause: { response: { status: 409 } },
     });
   });
 
@@ -85,7 +85,7 @@ describe("oRPC mutations", () => {
         description: "",
         isDefault: false,
       }),
-    ).rejects.toMatchObject({ code: "TOPIC_CONFLICT", status: 409 });
+    ).rejects.toMatchObject({ code: "TOPIC_CONFLICT", cause: { response: { status: 409 } } });
   });
 
   it("manages projects and project items", async () => {
@@ -136,7 +136,7 @@ describe("oRPC mutations", () => {
         url: "https://10.0.0.8/hook",
         eventTypes: [],
       }),
-    ).rejects.toMatchObject({ code: "UNSAFE_WEBHOOK_URL", status: 422 });
+    ).rejects.toMatchObject({ code: "UNSAFE_WEBHOOK_URL", cause: { response: { status: 422 } } });
   });
 
   it("reads a contact, its timeline, and records custom events", async () => {
@@ -190,7 +190,7 @@ describe("oRPC mutations", () => {
     });
     await expect(legacyClient.workspace.get()).rejects.toMatchObject({
       code: "INVALID_API_KEY",
-      status: 401,
+      cause: { response: { status: 401 } },
     });
   });
 

@@ -13,6 +13,7 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => new Request("https://forwarded-attacker.example.test/dashboard"),
   getRequestHeaders: () =>
     new Headers({
       accept: "application/json",

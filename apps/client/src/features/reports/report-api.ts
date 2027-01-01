@@ -156,13 +156,14 @@ export function reportWorkspaceQueryOptions(search: ReportSearch): ReportQueryOp
   }
 }
 
-function withWorkspaceSelection<Output extends ReportQueryOutput>(generated: {
+function withWorkspaceSelection(generated: {
   queryKey: QueryKey;
-  queryFn: QueryFunction<Output>;
+  // oRPC tags the key with its output type, which differs for each report.
+  queryFn: QueryFunction<ReportQueryOutput, never>;
 }): ReportQueryOptions {
   return {
     ...generated,
-    queryFn: generated.queryFn,
+    queryFn: generated.queryFn as QueryFunction<ReportQueryOutput>,
     select: toReportWorkspace,
   };
 }

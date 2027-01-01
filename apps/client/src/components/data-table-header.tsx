@@ -1,4 +1,4 @@
-import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
+import { flexRender, type ReactTable, type RowData } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -14,15 +14,16 @@ import {
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
+import type { DataTableFeatures } from "./data-table-features";
 import { findDataTableColumn, type DataTableColumn } from "./data-table-types";
 
-export function DataTableHeader<T>({
+export function DataTableHeader<T extends RowData>({
   table,
   columns,
   compact,
   showColumnVisibility,
 }: {
-  table: TanstackTable<T>;
+  table: ReactTable<DataTableFeatures, T>;
   columns: DataTableColumn<T>[];
   compact: boolean;
   showColumnVisibility: boolean;
@@ -89,12 +90,12 @@ function sortAriaValue(canSort: boolean, sorted: false | "asc" | "desc") {
   return "none" as const;
 }
 
-function ColumnVisibilityMenu<T>({
+function ColumnVisibilityMenu<T extends RowData>({
   table,
   columns,
   compact,
 }: {
-  table: TanstackTable<T>;
+  table: ReactTable<DataTableFeatures, T>;
   columns: DataTableColumn<T>[];
   compact: boolean;
 }): ReactNode {

@@ -1,6 +1,6 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { ContractRouterClient } from "@orpc/contract";
+import type { RouterContractClient } from "@orpc/contract";
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ import type { RuntimeEnv } from "../src/env";
 import { withBindings } from "./bindings";
 import { seedWorkspace } from "./factory";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = RouterContractClient<typeof contract>;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -31,9 +31,11 @@ function appCall(
 function clientFor(token: string, runtime: RuntimeEnv): Client {
   return createORPCClient(
     new RPCLink({
-      url: "http://localhost:8787/api/rpc",
+      origin: "http://localhost:8787",
+      url: "/api/rpc",
       headers: { authorization: `Bearer ${token}` },
-      fetch: async (request) => app.fetch(request, runtime, createExecutionContext()),
+      fetch: async (url, init) =>
+        app.fetch(new Request(url, init), runtime, createExecutionContext()),
     }),
   );
 }
@@ -298,7 +300,10 @@ describe("public form Turnstile", () => {
         turnstileEnabled: true,
         successMessage: "Thanks",
       }),
-    ).rejects.toMatchObject({ code: "TURNSTILE_NOT_CONFIGURED", status: 422 });
+    ).rejects.toMatchObject({
+      code: "TURNSTILE_NOT_CONFIGURED",
+      cause: { response: { status: 422 } },
+    });
   });
 
   it.each([
@@ -347,7 +352,7 @@ describe("public form Turnstile", () => {
         const incompleteClient = clientFor(fixture.token, withBindings(incompleteConfiguration));
         await expect(incompleteClient.website.updateForm(publishEnabled)).rejects.toMatchObject({
           code: "TURNSTILE_NOT_CONFIGURED",
-          status: 422,
+          cause: { response: { status: 422 } },
         });
         expect(
           await env.DB.prepare(

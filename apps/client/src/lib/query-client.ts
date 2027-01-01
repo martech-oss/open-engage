@@ -1,38 +1,33 @@
-import { ORPCError } from "@orpc/client";
-import { StandardRPCJsonSerializer } from "@orpc/client/standard";
+import { RPCJsonSerializer, type RPCJsonSerialization } from "@orpc/client";
 import { defaultShouldDehydrateQuery, QueryClient } from "@tanstack/react-query";
 
-const serializer = new StandardRPCJsonSerializer();
+import { responseStatus } from "@/lib/response-status";
+
+const serializer = new RPCJsonSerializer();
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        retry: (failureCount, error) =>
-          error instanceof ORPCError && error.status < 500 ? false : failureCount < 1,
+        retry: (failureCount, error) => !isRejectedRequest(error) && failureCount < 1,
         queryKeyHashFn(queryKey) {
-          const [json, meta] = serializer.serialize(queryKey);
-          return JSON.stringify({ json, meta });
+          return JSON.stringify(serializer.serializeJson(queryKey));
         },
       },
       dehydrate: {
         shouldDehydrateQuery: (query) =>
           defaultShouldDehydrateQuery(query) || query.state.status === "pending",
-        serializeData(data) {
-          const [json, meta] = serializer.serialize(data);
-          return { json, meta };
-        },
+        serializeData: (data) => serializer.serializeJson(data),
       },
       hydrate: {
-        deserializeData(data) {
-          const serialized = data as {
-            json: unknown;
-            meta: readonly (readonly [number, ...Array<string | number>])[];
-          };
-          return serializer.deserialize(serialized.json, serialized.meta);
-        },
+        deserializeData: (data) => serializer.deserializeJson(data as RPCJsonSerialization),
       },
     },
   });
+}
+
+/** Whether the server refused the request (4xx), which asking again would not change. */
+function isRejectedRequest(error: unknown): boolean {
+  return (responseStatus(error) ?? 500) < 500;
 }

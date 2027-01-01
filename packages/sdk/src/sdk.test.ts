@@ -10,7 +10,7 @@ import {
   type ProjectBriefReference,
 } from "./index";
 
-function exerciseProjectBriefContract(client: OpenEngageClient): void {
+export function exerciseProjectBriefContract(client: OpenEngageClient): void {
   void client.projects.briefWithdraw({
     id: "project-id",
     reason: "The owner needs to revise the brief",
@@ -18,8 +18,6 @@ function exerciseProjectBriefContract(client: OpenEngageClient): void {
   });
   void client.projects.briefSubmit({ id: "project-id", expectedRowVersion: 2 });
 }
-
-void exerciseProjectBriefContract;
 
 describe("createOpenEngageClient", () => {
   it("transports scoring cursors and preserves page summaries", async () => {
@@ -89,7 +87,7 @@ describe("createOpenEngageClient", () => {
     });
     await expect(client.workspace.get()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
-      status: 401,
+      cause: { response: { status: 401 } },
       defined: true,
     });
   });

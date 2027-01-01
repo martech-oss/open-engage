@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 import * as z from "zod";
 
 import {
@@ -26,16 +27,16 @@ import { automationExecutionContract } from "./execution-contract";
 export const automationsContract = {
   ...automationExecutionContract,
   list: oc
-    .route({ method: "GET", path: "/automations" })
+    .meta(openapi({ method: "GET", path: "/automations" }))
     .errors(workspaceErrors)
     .output(z.array(automationRowSchema)),
   create: oc
-    .route({ method: "POST", path: "/automations", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/automations", successStatus: 201 }))
     .errors({ ...authedErrors, ...briefContextErrors })
     .input(automationDefinitionSchema.and(projectBriefReferenceSchema))
     .output(z.object({ id: z.string(), draftVersionId: z.string() })),
   generate: oc
-    .route({ method: "POST", path: "/automations/generate" })
+    .meta(openapi({ method: "POST", path: "/automations/generate" }))
     .errors({
       ...authedErrors,
       ...aiGenerationErrors("AIが有効なフローを生成できませんでした"),
@@ -44,7 +45,7 @@ export const automationsContract = {
     .input(generateAutomationInputSchema)
     .output(automationGenerationResultSchema),
   generateSequence: oc
-    .route({ method: "POST", path: "/automations/sequences/generate" })
+    .meta(openapi({ method: "POST", path: "/automations/sequences/generate" }))
     .errors({
       ...authedErrors,
       ...aiGenerationErrors("AIが有効なシーケンスを生成できませんでした"),
@@ -53,60 +54,60 @@ export const automationsContract = {
     .input(generateEmailSequenceInputSchema)
     .output(emailSequenceGenerationResultSchema),
   applySequence: oc
-    .route({ method: "POST", path: "/automations/sequences/apply", successStatus: 201 })
+    .meta(openapi({ method: "POST", path: "/automations/sequences/apply", successStatus: 201 }))
     .errors({
       ...authedErrors,
-      INVALID_SEQUENCE: { status: 422, message: "シーケンス提案を適用できません" },
-      SEQUENCE_CONFLICT: { status: 409, message: "シーケンスのIDが競合しています" },
+      INVALID_SEQUENCE: { message: "シーケンス提案を適用できません" },
+      SEQUENCE_CONFLICT: { message: "シーケンスのIDが競合しています" },
       ...briefContextErrors,
     })
     .input(applyEmailSequenceInputSchema)
     .output(applyEmailSequenceResultSchema),
   getDraft: oc
-    .route({ method: "GET", path: "/automations/{id}/draft" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/draft" }))
     .errors({
       ...workspaceErrors,
-      AUTOMATION_NOT_FOUND: { status: 404, message: "オートメーションが見つかりません" },
+      AUTOMATION_NOT_FOUND: { message: "オートメーションが見つかりません" },
     })
     .input(idInput)
     .output(automationDraftSchema),
   saveDraft: oc
-    .route({ method: "PUT", path: "/automations/{id}/draft" })
+    .meta(openapi({ method: "PUT", path: "/automations/{id}/draft" }))
     .errors({
       ...authedErrors,
       // Distinct from "automation not found": the automation exists but has
       // no editable draft, which is what the route reports here.
-      DRAFT_NOT_EDITABLE: { status: 404, message: "編集可能な下書きが見つかりません" },
+      DRAFT_NOT_EDITABLE: { message: "編集可能な下書きが見つかりません" },
     })
     .input(automationDefinitionSchema.extend({ id: z.string().min(1) }))
     .output(ackSchema),
   publish: oc
-    .route({ method: "POST", path: "/automations/{id}/publish" })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/publish" }))
     .errors({
       ...authedErrors,
-      DRAFT_NOT_FOUND: { status: 404, message: "下書きが見つかりません" },
+      DRAFT_NOT_FOUND: { message: "下書きが見つかりません" },
       // Covers every publish-time rejection: an unpublishable graph, a missing
       // source node, or an email node pointing at an unsynced template. The
       // specific reason is supplied at throw time.
-      INVALID_GRAPH: { status: 422, message: "公開できないグラフです" },
+      INVALID_GRAPH: { message: "公開できないグラフです" },
     })
     .input(idInput)
     .output(z.object({ publishedVersionId: z.string(), draftVersionId: z.string() })),
   setStatus: oc
-    .route({ method: "POST", path: "/automations/{id}/status" })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/status" }))
     .errors({
       ...authedErrors,
-      NOT_CHANGEABLE: { status: 409, message: "公開済みフローがありません" },
+      NOT_CHANGEABLE: { message: "公開済みフローがありません" },
     })
     .input(z.object({ id: z.string().min(1), status: z.enum(["active", "paused"]) }))
     .output(z.object({ status: z.enum(["active", "paused"]) })),
   enroll: oc
-    .route({ method: "POST", path: "/automations/{id}/enroll", successStatus: 202 })
+    .meta(openapi({ method: "POST", path: "/automations/{id}/enroll", successStatus: 202 }))
     .errors({
       ...authedErrors,
-      AUTOMATION_NOT_ACTIVE: { status: 404, message: "公開中のオートメーションがありません" },
-      SOURCE_MISSING: { status: 422, message: "Sourceノードがありません" },
-      ALREADY_ENROLLED: { status: 409, message: "このイベントでは既に参加済みです" },
+      AUTOMATION_NOT_ACTIVE: { message: "公開中のオートメーションがありません" },
+      SOURCE_MISSING: { message: "Sourceノードがありません" },
+      ALREADY_ENROLLED: { message: "このイベントでは既に参加済みです" },
     })
     .input(
       z.object({
@@ -117,7 +118,7 @@ export const automationsContract = {
     )
     .output(z.object({ enrollmentId: z.string(), jobId: z.string() })),
   analytics: oc
-    .route({ method: "GET", path: "/automations/{id}/analytics" })
+    .meta(openapi({ method: "GET", path: "/automations/{id}/analytics" }))
     .errors(workspaceErrors)
     .input(idInput)
     .output(

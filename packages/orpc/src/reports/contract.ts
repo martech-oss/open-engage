@@ -1,4 +1,5 @@
 import { oc } from "@orpc/contract";
+import { openapi } from "@orpc/openapi";
 
 import {
   acquisitionReportSchema,
@@ -25,47 +26,47 @@ const rangeInput = reportDateRangeSchema;
 
 export const reportsContract = {
   acquisition: oc
-    .route({ method: "GET", path: "/reports/acquisition" })
+    .meta(openapi({ method: "GET", path: "/reports/acquisition" }))
     .errors(analystErrors)
     .input(reportQuerySchema)
     .output(acquisitionReportSchema),
   overview: oc
-    .route({ method: "GET", path: "/reports/overview" })
+    .meta(openapi({ method: "GET", path: "/reports/overview" }))
     .errors(analystErrors)
     .input(reportQuerySchema)
     .output(reportsOverviewSchema),
   contacts: oc
-    .route({ method: "GET", path: "/reports/contacts" })
+    .meta(openapi({ method: "GET", path: "/reports/contacts" }))
     .errors(analystErrors)
     .input(rangeInput)
     .output(contactsReportSchema),
   automations: oc
-    .route({ method: "GET", path: "/reports/automations" })
+    .meta(openapi({ method: "GET", path: "/reports/automations" }))
     .errors(analystErrors)
     .input(rangeInput)
     .output(automationsReportSchema),
   emails: oc
-    .route({ method: "GET", path: "/reports/emails" })
+    .meta(openapi({ method: "GET", path: "/reports/emails" }))
     .errors(analystErrors)
     .input(rangeInput)
     .output(emailsReportSchema),
   deals: oc
-    .route({ method: "GET", path: "/reports/deals" })
+    .meta(openapi({ method: "GET", path: "/reports/deals" }))
     .errors(analystErrors)
     .input(reportQuerySchema)
     .output(dealsReportSchema),
   site: oc
-    .route({ method: "GET", path: "/reports/site" })
+    .meta(openapi({ method: "GET", path: "/reports/site" }))
     .errors(analystErrors)
     .input(rangeInput)
     .output(siteReportSchema),
   lifecycle: oc
-    .route({ method: "GET", path: "/reports/lifecycle" })
+    .meta(openapi({ method: "GET", path: "/reports/lifecycle" }))
     .errors(analystErrors)
     .input(lifecycleReportQuerySchema)
     .output(lifecycleReportSchema),
   campaigns: oc
-    .route({ method: "GET", path: "/reports/campaigns" })
+    .meta(openapi({ method: "GET", path: "/reports/campaigns" }))
     .errors(analystErrors)
     .input(campaignReportQuerySchema)
     .output(campaignsReportSchema),
