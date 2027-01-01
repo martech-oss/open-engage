@@ -1,6 +1,8 @@
 import { and, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
 
+import { membershipEventStatements } from "../segments/membership-event-statements";
 import { segmentMemberships, segments } from "../segments/schema";
+import { memberCountExpression } from "../segments/support";
 import { nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts } from "./schema";
@@ -11,8 +13,31 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
     return (await this.insertSegmentMemberships(eq(contacts.id, contactId), segmentId)) > 0;
   }
 
-  public bulkAddContactSegment(contactIds: string[], segmentId: string): Promise<number> {
-    return this.insertSegmentMemberships(inArray(contacts.id, contactIds), segmentId);
+  /**
+   * Joins the contacts, records `segment_joined` for the new members and
+   * refreshes the member count in one batch. The cron delivers the events.
+   */
+  public async bulkAddContactSegment(contactIds: string[], segmentId: string): Promise<number> {
+    const now = nowIso();
+    const events = membershipEventStatements(this.database, {
+      workspaceId: this.context.workspaceId,
+      segmentId,
+      now,
+      candidates: sql`SELECT m.id, 'segment_joined' AS type FROM (${this.newMembers(
+        inArray(contacts.id, contactIds),
+        segmentId,
+      )}) m`,
+    });
+    const [, , , inserted] = await this.database.orm.batch([
+      // The events decide who is new, so they are written before the members.
+      ...events.statements,
+      this.membershipInsert(events.candidates, segmentId, now),
+      this.database.orm
+        .update(segments)
+        .set({ memberCount: memberCountExpression(), updatedAt: now })
+        .where(and(this.inWorkspace(segments), eq(segments.id, segmentId))),
+    ]);
+    return inserted.meta.changes;
   }
 
   /** Removes a contact from a static segment; dynamic memberships stay. */
@@ -38,32 +63,35 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
    * Returns the number of rows actually written.
    */
   public async insertSegmentMemberships(contactFilter: SQL, segmentId: string): Promise<number> {
-    const now = nowIso();
-    const result = await this.database.orm
+    const result = await this.membershipInsert(
+      this.newMembers(contactFilter, segmentId),
+      segmentId,
+    );
+    return result.meta.changes;
+  }
+
+  private newMembers(contactFilter: SQL, segmentId: string): SQL {
+    return sql`SELECT ${contacts.id} AS id FROM ${contacts} JOIN ${segments}
+      ON ${segments.workspaceId} = ${contacts.workspaceId}
+      WHERE ${and(
+        this.inWorkspace(contacts),
+        contactFilter,
+        ne(contacts.status, "archived"),
+        eq(segments.id, segmentId),
+        eq(segments.kind, "static"),
+      )}
+      AND NOT EXISTS (SELECT 1 FROM ${segmentMemberships}
+        WHERE ${segmentMemberships.segmentId} = ${segmentId}
+          AND ${segmentMemberships.contactId} = ${contacts.id})`;
+  }
+
+  private membershipInsert(members: SQL, segmentId: string, now = nowIso()) {
+    return this.database.orm
       .insert(segmentMemberships)
       .select(
-        this.database.orm
-          .select({
-            workspaceId: contacts.workspaceId,
-            segmentId: segments.id,
-            contactId: contacts.id,
-            source: sql<string>`'static'`.as("source"),
-            joinedAt: sql<string>`${now}`.as("joined_at"),
-          })
-          .from(contacts)
-          .innerJoin(segments, eq(segments.workspaceId, contacts.workspaceId))
-          .where(
-            and(
-              this.inWorkspace(contacts),
-              contactFilter,
-              ne(contacts.status, "archived"),
-              eq(segments.id, segmentId),
-              eq(segments.kind, "static"),
-            ),
-          ),
+        sql`SELECT ${this.context.workspaceId}, ${segmentId}, m.id, 'static', ${now} FROM (${members}) m WHERE 1 = 1`,
       )
       .onConflictDoNothing();
-    return result.meta.changes;
   }
 
   /**

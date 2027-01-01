@@ -23,7 +23,9 @@ import {
 import { jsonRecordSchema, type WorkspaceContext } from "@openengage/core/shared";
 
 import { deliveries } from "../messaging/schema";
+import { membershipEventStatements } from "../segments/membership-event-statements";
 import { segmentMemberships, segments } from "../segments/schema";
+import { memberCountExpression } from "../segments/support";
 import { didChange, ensureLoaded, nowIso, runBatch } from "../shared/database-utils";
 import { decodeJson } from "../shared/json-codec";
 import type { CursorPage } from "../shared/pagination";
@@ -227,6 +229,20 @@ export class ContactRepository extends WorkspaceRepository<WorkspaceContext> {
         createdAt: now,
       }),
     );
+    if (relations.segmentId) {
+      statements.push(
+        ...membershipEventStatements(this.database, {
+          workspaceId,
+          segmentId: relations.segmentId,
+          now,
+          candidates: sql`SELECT ${id} AS id, 'segment_joined' AS type`,
+        }).statements,
+        orm
+          .update(segments)
+          .set({ memberCount: memberCountExpression(), updatedAt: now })
+          .where(and(this.inWorkspace(segments), eq(segments.id, relations.segmentId))),
+      );
+    }
 
     await runBatch(orm, statements);
     return {

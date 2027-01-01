@@ -1,3 +1,5 @@
+import type { ZodError } from "zod";
+
 import {
   segmentFilterSchema,
   type SegmentField,
@@ -26,11 +28,18 @@ const SYSTEM_EVENTS = [
   "segment_joined",
 ] as const;
 
+type CatalogRows = Awaited<ReturnType<SegmentCatalogRepository["loadGenerationCatalogRows"]>>;
+
 export async function loadSegmentCatalog(
   database: OpenEngageDatabase,
   workspace: WorkspaceContext,
 ): Promise<SegmentGenerationCatalog> {
-  const rows = await new SegmentCatalogRepository(database, workspace).loadGenerationCatalogRows();
+  return catalogFromRows(
+    await new SegmentCatalogRepository(database, workspace).loadGenerationCatalogRows(),
+  );
+}
+
+function catalogFromRows(rows: CatalogRows): SegmentGenerationCatalog {
   const events = new Map<string, SegmentResourceOption>();
   for (const type of SYSTEM_EVENTS) {
     events.set(type, {
@@ -90,39 +99,46 @@ export async function loadSegmentCatalog(
   };
 }
 
+/**
+ * Validates against the resources the filter names, looked up directly. The
+ * picker catalog is bounded and would reject real resources past its limit.
+ */
 export async function validateSegmentFilter(
   database: OpenEngageDatabase,
   workspace: WorkspaceContext,
   filter: unknown,
-  providedCatalog?: SegmentGenerationCatalog,
 ): Promise<SegmentValidationResult> {
-  const catalog = providedCatalog ?? (await loadSegmentCatalog(database, workspace));
   const parsed = segmentFilterSchema.safeParse(filter);
-  if (!parsed.success) return validateSegmentFilterWithCatalog(filter, catalog);
-  // Picker/generation catalogs are bounded; pinned versions must be resolved directly.
-  const projectStatuses = await new SegmentCatalogRepository(
-    database,
-    workspace,
-  ).loadReferencedProgramStatusOptions(parsed.data);
-  return validateSegmentFilterWithCatalog(parsed.data, { ...catalog, projectStatuses });
+  if (!parsed.success) return schemaIssues(parsed.error);
+  const repository = new SegmentCatalogRepository(database, workspace);
+  const [rows, projectStatuses] = await Promise.all([
+    repository.loadGenerationCatalogRows(parsed.data),
+    repository.loadReferencedProgramStatusOptions(parsed.data),
+  ]);
+  return validateSegmentFilterWithCatalog(parsed.data, {
+    ...catalogFromRows(rows),
+    projectStatuses,
+  });
 }
 
-export function validateSegmentFilterWithCatalog(
+function schemaIssues(error: ZodError): SegmentValidationResult {
+  return {
+    valid: false,
+    issues: error.issues.map((issue) => ({
+      phase: "schema",
+      code: issue.code,
+      path: formatIssuePath(issue.path),
+      message: issue.message,
+    })),
+  };
+}
+
+function validateSegmentFilterWithCatalog(
   filter: unknown,
   catalog: SegmentGenerationCatalog,
 ): SegmentValidationResult {
   const parsed = segmentFilterSchema.safeParse(filter);
-  if (!parsed.success) {
-    return {
-      valid: false,
-      issues: parsed.error.issues.map((issue) => ({
-        phase: "schema",
-        code: issue.code,
-        path: formatIssuePath(issue.path),
-        message: issue.message,
-      })),
-    };
-  }
+  if (!parsed.success) return schemaIssues(parsed.error);
   const issues: SegmentValidationIssue[] = [];
   validateNode(parsed.data, "$", catalog, issues);
   return issues.length > 0

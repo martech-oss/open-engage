@@ -35,7 +35,7 @@ describe("createSegmentFilter", () => {
     expect(createSegmentFilter({ ...emptyInput, q: "  ada  " }, resources)).toEqual({
       kind: "group",
       combinator: "or",
-      children: ["email", "first_name", "last_name"].map((field) => ({
+      children: ["email", "first_name", "last_name", "phone", "external_id"].map((field) => ({
         kind: "condition",
         field,
         operator: "contains",
@@ -66,7 +66,14 @@ describe("createSegmentFilter", () => {
     });
   });
 
-  it("ignores resource IDs that are not in the available options", () => {
-    expect(createSegmentFilter({ ...emptyInput, tagId: "missing" }, resources)).toBeNull();
+  it("refuses filters a segment would match differently", () => {
+    expect(
+      createSegmentFilter({ ...emptyInput, stage: "lead", tagId: "missing" }, resources),
+    ).toBeNull();
+    expect(
+      createSegmentFilter({ ...emptyInput, stage: "lead", companyId: "missing" }, resources),
+    ).toBeNull();
+    // Segments never contain archived contacts.
+    expect(createSegmentFilter({ ...emptyInput, status: "archived" }, resources)).toBeNull();
   });
 });

@@ -123,12 +123,9 @@ it.each([502, 1002])(
         }),
       ).toMatchObject({ valid: true });
     }
-    // Generation/refinement supplies the bounded catalog it already loaded.
-    expect(await validateSegmentFilter(createDatabase(env.DB), f, f.filter, catalog)).toMatchObject(
-      {
-        valid: true,
-      },
-    );
+    expect(await validateSegmentFilter(createDatabase(env.DB), f, f.filter)).toMatchObject({
+      valid: true,
+    });
     const segment = await f.client.segments.create({
       name: "Historical attendees",
       kind: "dynamic",
@@ -183,7 +180,6 @@ it("rejects nonexistent, cross-project, cross-version and foreign-workspace stat
   });
   const foreign = await historicalFixture();
   const context = await loadAutomationResourceContext(createDatabase(env.DB), f);
-  const foreignCatalog = await foreign.client.segments.options();
   const filters = [
     statusFilter(f.projectId, 1, "missing"),
     statusFilter(f.projectId, 1, ["attended", "missing"]),
@@ -212,7 +208,6 @@ it("rejects nonexistent, cross-project, cross-version and foreign-workspace stat
       createDatabase(env.DB),
       f,
       statusFilter(foreign.projectId, 502, "requested"),
-      foreignCatalog,
     ),
   ).toMatchObject({ valid: false, issues: [{ phase: "resource" }] });
   const invalidFilter = statusFilter(f.projectId, 1, ["attended", "missing"]);

@@ -50,19 +50,25 @@ export class ScoringRepository extends WorkspaceRepository {
     return { id };
   }
 
+  /** Archives a category; its rules go on scoring overall, without a category. */
   public async archiveCategory(id: string): Promise<boolean> {
     const now = nowIso();
-    const result = await this.database.orm
-      .update(scoringCategories)
-      .set({ archivedAt: now, updatedAt: now })
-      .where(
-        and(
-          this.inWorkspace(scoringCategories),
-          eq(scoringCategories.id, id),
-          isNull(scoringCategories.archivedAt),
+    const [result] = await this.database.orm.batch([
+      this.database.orm
+        .update(scoringCategories)
+        .set({ archivedAt: now, updatedAt: now })
+        .where(
+          and(
+            this.inWorkspace(scoringCategories),
+            eq(scoringCategories.id, id),
+            isNull(scoringCategories.archivedAt),
+          ),
         ),
-      )
-      .run();
+      this.database.orm
+        .update(scoringRules)
+        .set({ categoryId: null, updatedAt: now })
+        .where(and(this.inWorkspace(scoringRules), eq(scoringRules.categoryId, id))),
+    ]);
     return changedExactlyOne(result);
   }
 

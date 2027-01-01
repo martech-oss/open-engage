@@ -60,5 +60,6 @@ export function resourceSlug(value: string, fallbackId: string): string {
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-+|-+$/g, "")
     .slice(0, 100);
-  return slug || `item-${fallbackId.slice(0, 8)}`;
+  // UUIDv7 starts with the time, so only its tail tells ids created together apart.
+  return slug || `item-${fallbackId.slice(-12)}`;
 }

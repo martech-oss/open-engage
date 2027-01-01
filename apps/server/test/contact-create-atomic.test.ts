@@ -186,7 +186,8 @@ describe("atomic contact creation with initial relations", () => {
         segments: expected[1],
         companies: expected[2],
         events: 1,
-        outbox: 1,
+        // Joining a list is an event of its own.
+        outbox: 1 + (expected[1] ?? 0),
       });
     },
   );

@@ -1,8 +1,9 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 
 import { contacts, contactTags, tags } from "../contacts/schema";
-import { segmentMemberships } from "../segments/schema";
-import { changedExactlyOne } from "../shared/database-utils";
+import { segmentMemberships, segments } from "../segments/schema";
+import { memberCountExpression } from "../segments/support";
+import { changedExactlyOne, nowIso } from "../shared/database-utils";
 import { DatabaseRepository } from "../shared/repository-base";
 import { runningActionLeaseExists } from "./action-authority";
 import {
@@ -93,17 +94,20 @@ export class AutomationContactActionRepository extends DatabaseRepository {
     segmentId: string,
     now: string,
   ): Promise<boolean> {
-    const result = await this.database.orm
-      .insert(segmentMemberships)
-      .select(
-        sql`SELECT ${job.workspaceId}, ${segmentId}, ${job.contactId}, 'automation', ${now}
+    const [result] = await this.database.orm.batch([
+      this.database.orm
+        .insert(segmentMemberships)
+        .select(
+          sql`SELECT ${job.workspaceId}, ${segmentId}, ${job.contactId}, 'automation', ${now}
             WHERE ${runningActionLeaseExists(this.database, {
               jobId: job.id,
               workspaceId: job.workspaceId,
               leaseId,
             })} AND ${this.contactNotArchived(job)}`,
-      )
-      .onConflictDoNothing();
+        )
+        .onConflictDoNothing(),
+      this.refreshMemberCount(job.workspaceId, segmentId, now),
+    ]);
     return changedExactlyOne(result);
   }
 
@@ -113,19 +117,29 @@ export class AutomationContactActionRepository extends DatabaseRepository {
     leaseId: string,
     segmentId: string,
   ): Promise<void> {
-    await this.database.orm.delete(segmentMemberships).where(
-      and(
-        eq(segmentMemberships.workspaceId, job.workspaceId),
-        eq(segmentMemberships.segmentId, segmentId),
-        eq(segmentMemberships.contactId, job.contactId),
-        this.contactNotArchived(job),
-        runningActionLeaseExists(this.database, {
-          jobId: job.id,
-          workspaceId: job.workspaceId,
-          leaseId,
-        }),
+    await this.database.orm.batch([
+      this.database.orm.delete(segmentMemberships).where(
+        and(
+          eq(segmentMemberships.workspaceId, job.workspaceId),
+          eq(segmentMemberships.segmentId, segmentId),
+          eq(segmentMemberships.contactId, job.contactId),
+          this.contactNotArchived(job),
+          runningActionLeaseExists(this.database, {
+            jobId: job.id,
+            workspaceId: job.workspaceId,
+            leaseId,
+          }),
+        ),
       ),
-    );
+      this.refreshMemberCount(job.workspaceId, segmentId, nowIso()),
+    ]);
+  }
+
+  private refreshMemberCount(workspaceId: string, segmentId: string, now: string) {
+    return this.database.orm
+      .update(segments)
+      .set({ memberCount: memberCountExpression(), updatedAt: now })
+      .where(and(eq(segments.workspaceId, workspaceId), eq(segments.id, segmentId)));
   }
 
   /** update_field action targeting one of the known contact columns. */

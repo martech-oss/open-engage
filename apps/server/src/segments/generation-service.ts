@@ -41,12 +41,7 @@ export async function generateSegment(
   if (proposal.definition.kind === "static") {
     return { ...proposal, preview: { matchedCount: 0, capped: false } };
   }
-  const validation = await validateSegmentFilter(
-    database,
-    workspace,
-    proposal.definition.filter,
-    catalog,
-  );
+  const validation = await validateSegmentFilter(database, workspace, proposal.definition.filter);
   if (!validation.valid) {
     throw new AiGenerationError("failed", {
       cause: new Error(validation.issues.map((issue) => issue.message).join("; ")),

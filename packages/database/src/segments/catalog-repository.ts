@@ -1,7 +1,11 @@
-import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 
 import { projectProgramDefinitionSchema } from "@openengage/core/projects";
-import { type SegmentFilter, type SegmentResourceOption } from "@openengage/core/segments";
+import {
+  type SegmentField,
+  type SegmentFilter,
+  type SegmentResourceOption,
+} from "@openengage/core/segments";
 
 import { subscriptionTopics } from "../consent/schema";
 import {
@@ -60,7 +64,11 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
     return options;
   }
 
-  public async loadGenerationCatalogRows(): Promise<{
+  /**
+   * Picker and prompt options, each list bounded. With `references` the lists
+   * hold exactly the options those conditions name, however old they are.
+   */
+  public async loadGenerationCatalogRows(references?: SegmentFilter): Promise<{
     projects: Array<{ id: string; name: string }>;
     projectStatuses: Array<{ id: string; name: string; value: string }>;
     categories: Array<{ id: string; name: string }>;
@@ -75,6 +83,17 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
     stages: Array<{ stage: string }>;
   }> {
     const orm = this.database.orm;
+    const referenced = references ? referencedValues(references) : undefined;
+    const only = (fields: readonly SegmentField[], column: SQLWrapper) =>
+      referenced
+        ? sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(
+            fields.flatMap((field) => [...(referenced.get(field) ?? [])]),
+          )}))`
+        : undefined;
+    // Only custom events are told apart by resource; one row per type is enough for the rest.
+    const eventResourceId = sql<
+      string | null
+    >`CASE WHEN ${contactEvents.type} IN ('custom_event', 'webhook_event') THEN ${contactEvents.resourceId} END`;
     const [
       tagRows,
       staticSegmentRows,
@@ -90,19 +109,25 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
       orm
         .select({ id: tags.id, name: tags.name, slug: tags.slug })
         .from(tags)
-        .where(this.inWorkspace(tags))
+        .where(and(this.inWorkspace(tags), only(["tag"], tags.slug)))
         .orderBy(asc(tags.name))
         .limit(1_000),
       orm
         .select({ id: segments.id, name: segments.name, slug: segments.slug })
         .from(segments)
-        .where(and(this.inWorkspace(segments), eq(segments.kind, "static")))
+        .where(
+          and(
+            this.inWorkspace(segments),
+            eq(segments.kind, "static"),
+            only(["segment"], segments.slug),
+          ),
+        )
         .orderBy(asc(segments.name))
         .limit(1_000),
       orm
         .select({ id: companies.id, name: companies.name })
         .from(companies)
-        .where(this.inWorkspace(companies))
+        .where(and(this.inWorkspace(companies), only(["company"], companies.name)))
         .orderBy(asc(companies.name))
         .limit(1_000),
       orm
@@ -113,14 +138,25 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
           description: subscriptionTopics.description,
         })
         .from(subscriptionTopics)
-        .where(this.inWorkspace(subscriptionTopics))
+        .where(
+          and(
+            this.inWorkspace(subscriptionTopics),
+            only(["subscription"], subscriptionTopics.slug),
+          ),
+        )
         .orderBy(asc(subscriptionTopics.name))
         .limit(1_000),
       orm
-        .selectDistinct({ type: contactEvents.type, resourceId: contactEvents.resourceId })
+        .select({ type: contactEvents.type, resourceId: eventResourceId })
         .from(contactEvents)
-        .where(this.inWorkspace(contactEvents))
-        .orderBy(desc(contactEvents.occurredAt))
+        .where(
+          and(
+            this.inWorkspace(contactEvents),
+            or(only(["event"], contactEvents.type), only(["event"], eventResourceId)),
+          ),
+        )
+        .groupBy(contactEvents.type, eventResourceId)
+        .orderBy(desc(sql`MAX(${contactEvents.occurredAt})`))
         .limit(1_000),
       orm
         .select({
@@ -134,6 +170,7 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
           and(
             this.inWorkspace(customFieldDefinitions),
             eq(customFieldDefinitions.entityType, "contact"),
+            only(["custom_field"], customFieldDefinitions.key),
           ),
         )
         .orderBy(asc(customFieldDefinitions.label))
@@ -147,7 +184,9 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
       orm
         .select({ id: scoringCategories.id, name: scoringCategories.name })
         .from(scoringCategories)
-        .where(this.inWorkspace(scoringCategories))
+        .where(
+          and(this.inWorkspace(scoringCategories), only(["category_score"], scoringCategories.id)),
+        )
         .limit(1000),
       orm
         .select({
@@ -161,6 +200,7 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
           and(
             this.inWorkspace(customFieldDefinitions),
             eq(customFieldDefinitions.entityType, "company"),
+            only(["company_custom_field"], customFieldDefinitions.key),
           ),
         )
         .limit(1000),
@@ -168,13 +208,19 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
         .select({ id: dealStages.id, name: dealStages.name })
         .from(dealStages)
         .innerJoin(dealPipelines, eq(dealStages.pipelineId, dealPipelines.id))
-        .where(this.inWorkspace(dealPipelines))
+        .where(and(this.inWorkspace(dealPipelines), only(["deal_stage_id"], dealStages.id)))
         .limit(1000),
     ]);
     const programProjects = await orm
       .select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(and(this.inWorkspace(projects), isNull(projects.archivedAt)))
+      .where(
+        and(
+          this.inWorkspace(projects),
+          isNull(projects.archivedAt),
+          only(["project_id"], projects.id),
+        ),
+      )
       .limit(1000);
     const programVersions = await orm
       .select()
@@ -222,6 +268,23 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
       return filterAst ? [{ id: row.id, filterAst, filterVersion: row.filterVersion }] : [];
     });
   }
+}
+
+/** The resource each condition names: in its key for keyed fields, else in its value. */
+function referencedValues(filter: SegmentFilter): Map<SegmentField, Set<string>> {
+  const references = new Map<SegmentField, Set<string>>();
+  const collect = (node: SegmentFilter): void => {
+    if (node.kind === "group") {
+      node.children.forEach(collect);
+      return;
+    }
+    const values = node.key !== undefined ? [node.key] : [node.value].flat();
+    const found = references.get(node.field) ?? new Set<string>();
+    for (const value of values) if (typeof value === "string") found.add(value);
+    references.set(node.field, found);
+  };
+  collect(filter);
+  return references;
 }
 
 function programStatusOptions(

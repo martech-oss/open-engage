@@ -253,7 +253,6 @@ export async function applyContactBulkAction(
     updated = await contactTag.bulkRemoveContactTag(contactIds, resourceId);
   } else if (input.action === "add_segment") {
     updated = await contactSegmentMembership.bulkAddContactSegment(contactIds, resourceId);
-    if (updated > 0) await updateSegmentMemberCount(database, workspace.workspaceId, resourceId);
   } else {
     updated = await contactSegmentMembership.bulkRemoveContactSegment(contactIds, resourceId);
     if (updated > 0) await updateSegmentMemberCount(database, workspace.workspaceId, resourceId);

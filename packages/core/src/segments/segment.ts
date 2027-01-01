@@ -1,4 +1,4 @@
-import { isSegmentOperatorAllowed } from "./fields.js";
+import { getSegmentFieldDefinition, isSegmentOperatorAllowed } from "./fields.js";
 import type { SegmentCondition, SegmentFilter } from "./schema.js";
 
 export interface CompiledSegment {
@@ -79,6 +79,7 @@ function compileNode(
   scope: Relation | undefined,
   extensions: SegmentCompilerExtensions,
 ): string {
+  if (filter.kind === "condition") filter = normalizeDateValue(filter);
   if (filter.kind === "group") {
     if (scope && filter.relation)
       throw new Error("Nested explicit related scopes are not supported");
@@ -152,8 +153,9 @@ function compileCondition(
       )`;
     case "segment":
       // Scoped to static lists, whoever added the contact (a person, an
-      // import or an automation), so a dynamic segment can reference "is in group X" without the
-      // self-referential ambiguity of matching other dynamic segments.
+      // import or an automation), so a dynamic segment can reference "is in
+      // group X" without the self-referential ambiguity of matching other
+      // dynamic segments.
       params.push(String(condition.value ?? ""));
       return `${existsPrefix(condition.operator)} EXISTS (
         SELECT 1 FROM segment_memberships sm
@@ -237,6 +239,18 @@ function scalarExpression(
     default:
       return assertNever(condition.operator);
   }
+}
+
+/** Stored timestamps are UTC text, so only UTC text of the same shape compares correctly. */
+function normalizeDateValue(condition: SegmentCondition): SegmentCondition {
+  if (getSegmentFieldDefinition(condition.field).valueType !== "date") return condition;
+  const { value } = condition;
+  if (Array.isArray(value)) {
+    return { ...condition, value: value.map((item) => new Date(item).toISOString()) };
+  }
+  return typeof value === "string"
+    ? { ...condition, value: new Date(value).toISOString() }
+    : condition;
 }
 
 function existsPrefix(operator: SegmentCondition["operator"]): string {
