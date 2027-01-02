@@ -67,6 +67,9 @@ function fixture(node: AutomationNode = action) {
         .fn<AutomationWorkerDependencies["jobs"]["completeJobAdvancingEnrollment"]>()
         .mockResolvedValue(undefined),
     },
+    dispatchNext: vi
+      .fn<AutomationWorkerDependencies["dispatchNext"]>()
+      .mockResolvedValue(undefined),
     recovery: {
       failJobAndEnrollmentForLease: vi
         .fn<AutomationWorkerDependencies["recovery"]["failJobAndEnrollmentForLease"]>()

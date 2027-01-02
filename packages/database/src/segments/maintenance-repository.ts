@@ -19,6 +19,8 @@ export class SegmentMaintenanceRepository {
       .where(
         and(
           eq(segments.kind, "dynamic"),
+          // One already running is not queued again, unless it stopped without finishing.
+          sql`(${segments.evaluationStatus} != 'running' OR julianday(${segments.updatedAt}) < julianday('now', '-10 minutes'))`,
           sql`(${segments.evaluatedAt} IS NULL OR julianday(${segments.evaluatedAt}) < julianday('now', '-2 minutes'))`,
         ),
       )

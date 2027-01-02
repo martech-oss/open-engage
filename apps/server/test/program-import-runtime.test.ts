@@ -83,7 +83,7 @@ describe("program import runtime integration", () => {
         runtime,
         createExecutionContext(),
       ),
-    ).rejects.toBe(outage);
+    ).rejects.toMatchObject({ errors: expect.arrayContaining([outage]) });
     expect(send).toHaveBeenCalledWith({
       kind: "program_member_import",
       workspaceId: f.workspaceId,

@@ -6,6 +6,7 @@ import {
 import { AUTOMATION_MAX_STARTS, type AutomationJobRow } from "@openengage/database/automations";
 
 import { PermanentChannelError } from "../channels";
+import { logError } from "../observability";
 import type { AutomationWorkerDependencies } from "./execution-dependencies";
 import { executeNode } from "./node-execution";
 
@@ -47,7 +48,8 @@ export async function processAutomationJob(
       });
       return;
     }
-    await finishNode(job, leaseId, definition, result.branch, jobs, clock);
+    const advanced = await finishNode(job, leaseId, definition, result.branch, jobs, clock);
+    if (!advanced) return;
   } catch (error) {
     const failure = await recovery.recordJobFailure(
       job.id,
@@ -57,6 +59,16 @@ export async function processAutomationJob(
       error instanceof PermanentChannelError,
     );
     if (failure === "retry" || error instanceof PermanentChannelError) throw error;
+    return;
+  }
+  // The next node is already stored as pending, so a failure here only leaves it to the cron.
+  try {
+    await dependencies.dispatchNext(job);
+  } catch (error) {
+    logError("automation.next_dispatch_failed", error, {
+      workspaceId: job.workspaceId,
+      enrollmentId: job.enrollmentId,
+    });
   }
 }
 
@@ -67,12 +79,13 @@ async function finishNode(
   branch: AutomationEdge["branch"] | undefined,
   jobs: AutomationWorkerDependencies["jobs"],
   clock: () => Date,
-): Promise<void> {
+): Promise<boolean> {
   const next = outgoingEdges(definition, job.nodeId, branch ?? "next")[0];
   const now = clock().toISOString();
   if (!next) {
     await jobs.completeJobClosingEnrollment(job, leaseId, now);
-    return;
+    return false;
   }
   await jobs.completeJobAdvancingEnrollment(job, leaseId, next.target, now);
+  return true;
 }

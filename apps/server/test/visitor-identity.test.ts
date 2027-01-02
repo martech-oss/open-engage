@@ -2,9 +2,9 @@ import { createExecutionContext, createScheduledController } from "cloudflare:te
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-import type { RuntimeEnv } from "../src/env";
 import { scheduled } from "../src/runtime/dispatch";
 import { seedWorkspaceClient } from "./factory";
+import { jobsQueueRuntime } from "./jobs-queue-support";
 
 async function post(path: string, body: unknown) {
   return exports.default.fetch(
@@ -87,12 +87,15 @@ describe("consented visitor identity", () => {
       oe_v: first.data.visitorToken,
       idempotencyKey: crypto.randomUUID(),
     });
-    const recover = () =>
-      scheduled(
+    const { runtime, drain } = jobsQueueRuntime();
+    const recover = async () => {
+      await scheduled(
         createScheduledController({ cron: "* * * * *" }),
-        env as unknown as RuntimeEnv,
+        runtime,
         createExecutionContext(),
       );
+      await drain();
+    };
     await recover();
     await recover();
     const rows = await env.DB.prepare(

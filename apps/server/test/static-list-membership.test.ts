@@ -5,9 +5,8 @@ import { AutomationJobRepository, createDatabase } from "@openengage/database/te
 
 import { processAutomationJob } from "../src/automations/worker";
 import { createAutomationExecutionDependencies } from "../src/runtime/automation-execution";
-import { runtimeWithJobsQueue } from "./automation-recovery-test-support";
 import { seedWorkspaceClient } from "./factory";
-import { queueDouble } from "./queue-double";
+import { jobsQueueRuntime } from "./jobs-queue-support";
 
 it("treats a contact an automation put on a static list like any other member", async () => {
   const { client, workspaceId } = await seedWorkspaceClient(env.DB);
@@ -89,6 +88,7 @@ it("counts the member and records the join on every path onto a static list", as
     await client.automations.setStatus({ id: automation.id, status: "active" });
     await client.automations.enroll({ id: automation.id, contactId });
     const jobs = new AutomationJobRepository(createDatabase(env.DB));
+    const { runtime, drain } = jobsQueueRuntime();
     for (;;) {
       const [job] = await jobs.claimDueJobs(
         new Date().toISOString(),
@@ -100,8 +100,9 @@ it("counts the member and records the join on every path onto a static list", as
       await processAutomationJob(
         job.id,
         job.leaseId,
-        createAutomationExecutionDependencies(runtimeWithJobsQueue(queueDouble())),
+        createAutomationExecutionDependencies(runtime),
       );
+      await drain();
     }
   };
   const automated = await client.contacts.create({ email: "automated@example.com" });

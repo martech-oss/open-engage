@@ -24,6 +24,7 @@ app.use(
     origin: "*",
     allowHeaders: ["Content-Type"],
     allowMethods: ["GET", "POST", "OPTIONS"],
+    maxAge: 86_400,
   }),
 );
 // Sign-up and sign-in bodies are unauthenticated too, so they share the public ceiling.

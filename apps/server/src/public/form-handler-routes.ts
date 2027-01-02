@@ -21,6 +21,8 @@ export function registerPublicFormHandlerRoutes(app: Hono<AppEnvironment>) {
     context.header("Vary", "Origin");
     context.header("Access-Control-Allow-Methods", "POST, OPTIONS");
     context.header("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key");
+    // The POST checks the domain again, so a removed one is refused at once.
+    context.header("Access-Control-Max-Age", "600");
     return context.body(null, 204);
   });
   app.post("/fh/:workspaceSlug/:handlerSlug", async (context) => {

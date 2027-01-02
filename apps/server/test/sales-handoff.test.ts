@@ -272,7 +272,7 @@ it("executes the automation handoff action once per enrollment and permits expli
   } as unknown as RuntimeEnv;
   for (let step = 0; step < 4; step++) {
     const job = await env.DB.prepare(
-      "SELECT id FROM automation_jobs WHERE workspace_id=? AND status='pending' ORDER BY created_at,id LIMIT 1",
+      "SELECT id FROM automation_jobs WHERE workspace_id=? AND status IN ('pending','leased') ORDER BY created_at,id LIMIT 1",
     )
       .bind(fixture.workspaceId)
       .first<{ id: string }>();

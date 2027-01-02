@@ -22,9 +22,9 @@ import { recoverProgramMemberImports } from "../projects/program-import-service"
 import { runScoringDecay } from "../scoring/decay-service";
 import { listDynamicSegmentsForCorrection } from "../segments/membership-service";
 import { recoverLandingGenerations } from "../web/landing-generation-service";
-import { retryPendingPublicFormEvents } from "./contact-event-service";
+import { publishDueContactEvents } from "./contact-event-service";
 import { dispatchDueAutomationJobs, runScheduledTasks, type ScheduledTask } from "./scheduler";
-import { recoverVisitorHistories } from "./visitor-history-worker";
+import { publishPendingVisitorHistories } from "./visitor-history-worker";
 
 export async function scheduled(
   controller: ScheduledController,
@@ -52,25 +52,8 @@ function createScheduledTasks(env: RuntimeEnv): ScheduledTask[] {
   const database = createDatabase(env.DB);
   const jobs = new AutomationJobRepository(database);
   const recovery = new AutomationJobRecoveryRepository(database);
+  // Sends and running automations come first: a slow scan below must not hold them up.
   return [
-    {
-      name: "contact_events",
-      run: async () => {
-        const failures = await retryPendingPublicFormEvents(database, env.JOBS_QUEUE);
-        for (const failure of failures)
-          logError("public_form.event_retry_failed", failure.error, { eventId: failure.eventId });
-      },
-    },
-    { name: "scoring_decay", run: () => runScoringDecay(database, env.JOBS_QUEUE) },
-    { name: "visitor_history", run: () => recoverVisitorHistories(env) },
-    { name: "landing_generation", run: () => recoverLandingGenerations(env) },
-    { name: "project_clones", run: () => recoverProjectClones(env) },
-    { name: "segments", run: () => enqueueSegmentCorrections(env) },
-    { name: "automation_enrollment", run: () => enrollInactiveContacts(database) },
-    {
-      name: "automation_runs",
-      run: () => dispatchScheduledAutomationRuns(database, new Date(), 100, env.JOBS_QUEUE),
-    },
     { name: "automation_calls", run: () => recoverAutomationCalls(database) },
     {
       name: "automation_jobs",
@@ -87,9 +70,20 @@ function createScheduledTasks(env: RuntimeEnv): ScheduledTask[] {
           new Date(),
         ),
     },
+    { name: "deliveries", run: () => recoverDeliveries(env) },
+    { name: "contact_events", run: () => publishDueContactEvents(database, env.JOBS_QUEUE) },
+    {
+      name: "automation_runs",
+      run: () => dispatchScheduledAutomationRuns(database, new Date(), 100, env.JOBS_QUEUE),
+    },
     { name: "contact_imports", run: () => recoverContactImports(env) },
     { name: "program_member_imports", run: () => recoverProgramMemberImports(env) },
-    { name: "deliveries", run: () => recoverDeliveries(env) },
+    { name: "visitor_history", run: () => publishPendingVisitorHistories(env) },
+    { name: "landing_generation", run: () => recoverLandingGenerations(env) },
+    { name: "project_clones", run: () => recoverProjectClones(env) },
+    { name: "segments", run: () => enqueueSegmentCorrections(env) },
+    { name: "scoring_decay", run: () => runScoringDecay(database, env.JOBS_QUEUE) },
+    { name: "automation_enrollment", run: () => enrollInactiveContacts(database) },
   ];
 }
 

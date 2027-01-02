@@ -6,7 +6,6 @@ import { createDatabase, type OpenEngageDatabase } from "@openengage/database/cl
 import { ConsentRepository } from "@openengage/database/consent";
 import {
   DeliveryRecoveryRepository,
-  EmailTrackingEventRepository,
   MessagingDeliveryPreparationRepository,
   MessagingDeliveryWriteRepository,
   type DeliveryLeaseRecord,
@@ -22,10 +21,7 @@ import {
 } from "../channels";
 import { type RuntimeEnv } from "../env";
 import { CloudflareEmailAdapter } from "../messaging/cloudflare-email";
-import {
-  EmailTemplateServiceError,
-  resolveEmailRenderOptions,
-} from "../messaging/email-template-service";
+import type { EmailSetupCache } from "../messaging/email-setup-cache";
 import { applyEmailTracking } from "../messaging/email-tracking";
 import { buildReplyAddress } from "../messaging/reply-address";
 import { decryptCredentials } from "../platform/crypto";
@@ -42,18 +38,13 @@ export async function createEmailDelivery(
   leaseId: string,
   env: RuntimeEnv,
   database: OpenEngageDatabase,
+  setup: EmailSetupCache,
 ): Promise<void> {
   if (!job.contactEmail) throw new PermanentChannelError("Contact does not have an email");
-  const messagingDeliveryPreparation = new MessagingDeliveryPreparationRepository(database),
-    messagingDeliveryWrite = new MessagingDeliveryWriteRepository(database);
-  const template = await messagingDeliveryPreparation.findSendableTemplate(
+  const messagingDeliveryWrite = new MessagingDeliveryWriteRepository(database);
+  const { template, message, workspace, tracking, renderOptions } = await setup.get(
     job.workspaceId,
     action.templateId,
-  );
-  if (!template) throw new PermanentChannelError("Email template is missing");
-  const message = await messagingDeliveryPreparation.readMessageVariables(job.workspaceId);
-  const workspace = await messagingDeliveryPreparation.readWorkspaceTemplateContext(
-    job.workspaceId,
   );
   const contact = {
     email: job.contactEmail,
@@ -70,21 +61,6 @@ export async function createEmailDelivery(
     workspace,
     message,
   };
-  let renderOptions;
-  try {
-    renderOptions = await resolveEmailRenderOptions(
-      database,
-      job.workspaceId,
-      env.APP_URL,
-      template.content,
-      false,
-    );
-  } catch (error) {
-    if (error instanceof EmailTemplateServiceError) {
-      throw new PermanentChannelError("Email template references an unavailable image");
-    }
-    throw error;
-  }
   const rendered = await renderEmailDocument(template.content, renderContext, {
     purpose: "transactional",
     ...renderOptions,
@@ -92,7 +68,6 @@ export async function createEmailDelivery(
   // Only Automation mail reaches this function - Better Auth's own transactional
   // mail is rendered elsewhere - so opt-in open/click measurement applies here
   // and nowhere else. `text` keeps the un-rewritten links on purpose.
-  const tracking = await new EmailTrackingEventRepository(database).readSettings(job.workspaceId);
   const html =
     tracking.openTrackingEnabled || tracking.clickTrackingEnabled
       ? await applyEmailTracking(rendered.html, {

@@ -67,7 +67,7 @@ flowchart LR
     ER["Cloudflare Email Routing"] --> S
 ```
 
-長時間のDelayはQueueに保持せず、D1の`automation_jobs.due_at`に保存します。Cronが期限到達Jobをleaseし、Queueへ渡します。Queue consumerは送信直前に同意、抑止、購読Topic、頻度上限、キャンセル状態を再確認します。
+長時間のDelayはQueueに保持せず、D1の`automation_jobs.due_at`に保存します。Cronが期限到達Jobを1回に最大1,000件leaseし、待ちのあるワークスペースへ均等に割り当ててQueueへ渡します。余った枠は残りの多いワークスペースが使います。1つのノードが終わると、続けて実行できる次のJobはCronを待たずにQueueへ入ります。訪問・フォームなどのイベントは保存した時点で応答し、スコアやAutomationへの反映はQueueで処理します。Queue consumerは送信直前に同意、抑止、購読Topic、頻度上限、キャンセル状態を再確認します。
 
 ## リポジトリ構成
 
@@ -895,7 +895,7 @@ Projectがキャンペーンです。Projectにメール・フォーム・セグ
 
 この変更は開発DBの再作成を前提とし、既存データの移行には対応していません。新しい開発DBに `pnpm db:migrate:local` でマイグレーションを適用してください。開発用サンプルは、ローカルの管理APIキーを `OPENENGAGE_DEMO_API_KEY` に設定して `node scripts/seed-marketing-demo.mjs` で作成できます。`OPENENGAGE_DEMO_BASE_URL` の既定値は `http://localhost:8787` です。同名デモがある場合は追加しません。このスクリプトはlocalhost以外への書き込みを拒否します。
 
-運用時は `visitor.history_failed`、`landing.generation_failed`、`public_form.event_enqueue_failed` と既存のQueue/outboxログから処理失敗を追跡できます。失敗した生成は直前の有効な下書きを保持します。動的セグメントはイベント・関連レコードの変更時に再評価し、1分Cronによる定期補正で時間条件の変化を回収します。
+運用時は `queue.message_failed`、`landing.generation_failed`、`public_form.event_enqueue_failed`、`contact_event.enqueue_failed`、`automation.next_dispatch_failed` と既存のQueue/outboxログから処理失敗を追跡できます。失敗した生成は直前の有効な下書きを保持します。動的セグメントはイベント・関連レコードの変更時に再評価し、1分Cronによる定期補正で時間条件の変化を回収します。評価中のセグメントは重ねて登録しません。
 
 ## テスト
 

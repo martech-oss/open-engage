@@ -1,6 +1,7 @@
 import { and, asc, eq, exists, inArray, lte, gte, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { inList } from "../shared/database-utils";
 import { DatabaseRepository } from "../shared/repository-base";
 import { assertAutomationJobTransition, AUTOMATION_MAX_STARTS } from "./engine-support";
 import {
@@ -87,22 +88,23 @@ export class AutomationJobRecoveryRepository extends DatabaseRepository {
   ): Promise<void> {
     if (claims.length === 0) return;
     assertAutomationJobTransition("leased", "pending");
-    for (let offset = 0; offset < claims.length; offset += 100) {
-      const statements = claims.slice(offset, offset + 100).map((claim) =>
-        this.database.orm
-          .update(automationJobs)
-          .set({ status: "pending", leaseId: null, leaseUntil: null, updatedAt: now })
-          .where(
-            and(
-              eq(automationJobs.id, claim.id),
-              eq(automationJobs.leaseId, claim.leaseId),
-              eq(automationJobs.status, "leased"),
-            ),
+    await this.database.orm
+      .update(automationJobs)
+      .set({ status: "pending", leaseId: null, leaseUntil: null, updatedAt: now })
+      .where(
+        and(
+          inList(
+            automationJobs.id,
+            claims.map((claim) => claim.id),
           ),
+          // A job leased again since carries another lease and is left alone.
+          inList(
+            automationJobs.leaseId,
+            claims.map((claim) => claim.leaseId),
+          ),
+          eq(automationJobs.status, "leased"),
+        ),
       );
-      const [first, ...rest] = statements;
-      if (first) await this.database.orm.batch([first, ...rest]);
-    }
   }
 
   public async recordJobFailure(

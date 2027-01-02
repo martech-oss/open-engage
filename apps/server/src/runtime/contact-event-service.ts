@@ -1,6 +1,6 @@
 import { AutomationDecisionRepository } from "@openengage/database/automations";
 import { type OpenEngageDatabase } from "@openengage/database/client";
-import { type ContactEventProjection } from "@openengage/database/contacts";
+import { ContactEventRepository, type ContactEventProjection } from "@openengage/database/contacts";
 
 import { enrollAutomationsForEvent } from "../automations/enrollment";
 import { recordCampaignTouches } from "../contacts/campaign-touch-service";
@@ -12,6 +12,7 @@ import {
   type ProcessableContactEvent,
 } from "../contacts/event-service";
 import type { JobsQueue } from "../platform/queue-messages";
+import { publishQueueBatches } from "../platform/queue-publisher";
 import { applyScoringForEvent, recomputeContactGrade } from "../scoring/engine";
 import { enqueueSegmentContactReconciliation } from "../segments/reconciliation-queue";
 import {
@@ -93,7 +94,7 @@ const runProjection: ContactEventProjectionRunner = async ({
   queue,
 }) => projectionHandlers[projection](database, event, queue);
 
-function createContactEventProcessor(database: OpenEngageDatabase): ContactEventProcessor {
+export function createContactEventProcessor(database: OpenEngageDatabase): ContactEventProcessor {
   return new ContactEventProcessor(database, runProjection, async (event) => {
     const { exposureId, pageVersionId } = event.properties;
     if (!event.visitorId || typeof exposureId !== "string" || typeof pageVersionId !== "string")
@@ -127,10 +128,21 @@ export async function processPendingPublicFormEvent(
   await createContactEventProcessor(database).process(eventId, queue);
 }
 
-export function retryPendingPublicFormEvents(
+/**
+ * Hands due outbox events to the queue, which processes them in parallel. An
+ * event already queued may be sent again; its claim lets only one run proceed.
+ */
+export async function publishDueContactEvents(
   database: OpenEngageDatabase,
   queue: JobsQueue,
-  limit = 50,
-): Promise<Array<{ eventId: string; error: unknown }>> {
-  return createContactEventProcessor(database).retryDue(queue, limit);
+  limit = 1_000,
+): Promise<void> {
+  const eventIds = await new ContactEventRepository(database).listDueIds(
+    new Date().toISOString(),
+    limit,
+  );
+  await publishQueueBatches(
+    queue,
+    eventIds.map((eventId) => ({ body: { kind: "contact_event" as const, eventId } })),
+  );
 }

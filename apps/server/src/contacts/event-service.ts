@@ -44,6 +44,11 @@ export class ContactEventProcessor {
   public async record(
     input: ContactEventInput,
   ): Promise<{ eventId: string; enrollmentCount: number }> {
+    return this.process(await this.persist(input), input.queue);
+  }
+
+  /** Stores the event with its pending projections; `process` or the cron completes it. */
+  public async persist(input: Omit<ContactEventInput, "queue">): Promise<string> {
     const eventId = input.id ?? uuidv7();
     const occurredAt = input.occurredAt ?? new Date().toISOString();
     await new ContactEventRepository(this.database).create({
@@ -58,24 +63,7 @@ export class ContactEventProcessor {
       occurredAt,
       createdAt: new Date().toISOString(),
     });
-    return this.process(eventId, input.queue);
-  }
-
-  public async retryDue(
-    queue: JobsQueue,
-    limit = 50,
-  ): Promise<Array<{ eventId: string; error: unknown }>> {
-    const repository = new ContactEventRepository(this.database);
-    const eventIds = await repository.listDueIds(new Date().toISOString(), limit);
-    const failures: Array<{ eventId: string; error: unknown }> = [];
-    for (const eventId of eventIds) {
-      try {
-        await this.process(eventId, queue);
-      } catch (error) {
-        failures.push({ eventId, error });
-      }
-    }
-    return failures;
+    return eventId;
   }
 
   public async process(

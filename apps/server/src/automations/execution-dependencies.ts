@@ -77,5 +77,7 @@ export interface AutomationWorkerDependencies {
     "failJobAndEnrollmentForLease" | "recordJobFailure"
   >;
   nodes: AutomationNodeDependencies;
+  /** Queues the node that follows a completed one. */
+  dispatchNext(job: AutomationJobRow): Promise<void>;
   clock: () => Date;
 }
