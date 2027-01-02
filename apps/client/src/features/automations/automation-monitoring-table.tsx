@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUrlSearchDraft } from "@/hooks/use-url-search-draft";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
 import type { AutomationRow } from "@openengage/core/automations";
@@ -47,7 +48,18 @@ export function AutomationMonitoringTable({
     }
   }
 
-  const visibleAutomations = filterAutomations(automations, search);
+  // The list filters as you type; only the URL waits until typing stops.
+  const [query, setQuery] = useUrlSearchDraft({
+    value: search.q ?? "",
+    onCommit: (value) => {
+      void navigate({
+        to: "/automations",
+        search: { ...search, q: value || undefined },
+        replace: true,
+      });
+    },
+  });
+  const visibleAutomations = filterAutomations(automations, { ...search, q: query || undefined });
   const columns: DataTableColumn<AutomationRow>[] = [
     {
       key: "name",
@@ -123,14 +135,8 @@ export function AutomationMonitoringTable({
           <InputGroupInput
             aria-label="フローを検索"
             placeholder="フロー名・説明で検索"
-            value={search.q ?? ""}
-            onChange={(event) =>
-              void navigate({
-                to: "/automations",
-                search: { ...search, q: event.target.value || undefined },
-                replace: true,
-              })
-            }
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </InputGroup>
         <Select

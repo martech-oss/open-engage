@@ -127,12 +127,14 @@ export function additionalFixture(
   if (
     [
       "website.listForms",
+      "website.listFormOptions",
       "website.listPages",
       "website.listMessages",
       "website.listRedirects",
       "website.listFormHandlers",
       "emails.listVariables",
       "emails.listTemplates",
+      "emails.listTemplateOptions",
     ].includes(path)
   )
     return [];

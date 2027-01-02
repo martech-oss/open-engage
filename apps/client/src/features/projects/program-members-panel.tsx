@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ErrorAlert, FormInput, FormTextarea, LoadingButton } from "@/components/app-ui";
 import { AppDialog } from "@/components/app-ui/dialogs";
 import { Button } from "@/components/ui/button";
+import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
 import type { ProjectMember, ProjectProgram } from "@openengage/core/projects";
@@ -25,10 +26,19 @@ export function ProgramMembersPanel({
   program: ProjectProgram;
   canManage: boolean;
 }) {
+  const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<ProjectMember | null>(null);
+  useDebouncedSearch({
+    value: draft,
+    onCommit: (value) => {
+      if (value === query) return;
+      setQuery(value);
+      setOffset(0);
+    },
+  });
   const members = useQuery(projectMembersQueryOptions(id, query, offset, statusFilter));
   const { formatDateTime } = useWorkspaceFormatters();
   return (
@@ -38,11 +48,8 @@ export function ProgramMembersPanel({
         <FormInput
           name="member-search"
           label="参加者を検索"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOffset(0);
-          }}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
         />
         <ProgramSelect
           name="member-status-filter"

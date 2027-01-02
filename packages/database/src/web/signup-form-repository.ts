@@ -7,6 +7,7 @@ import {
   resolveFormVariables,
   signupFormSchema,
   type SignupForm,
+  type SignupFormOption,
   type SignupFormWrite,
 } from "@openengage/core/web";
 
@@ -40,6 +41,16 @@ export class SignupFormRepository extends WorkspaceRepository {
       .where(and(this.inWorkspace(forms), eq(forms.slug, slug)))
       .limit(1);
     return rows.length === 0;
+  }
+
+  /** The forms for a picker, without their fields or submission counts. */
+  public listSignupFormOptions(): Promise<SignupFormOption[]> {
+    return this.database.orm
+      .select({ id: forms.id, name: forms.name })
+      .from(forms)
+      .where(and(this.inWorkspace(forms), ne(forms.status, "archived")))
+      .orderBy(desc(forms.updatedAt))
+      .limit(UNPAGINATED_LIST_LIMIT);
   }
 
   public async listSignupForms(): Promise<SignupForm[]> {

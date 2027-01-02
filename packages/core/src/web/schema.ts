@@ -29,6 +29,10 @@ export const signupFormSchema = z.object({
 });
 export type SignupForm = z.infer<typeof signupFormSchema>;
 
+/** What a form picker shows; the fields and settings stay out of it. */
+export const signupFormOptionSchema = signupFormSchema.pick({ id: true, name: true });
+export type SignupFormOption = z.infer<typeof signupFormOptionSchema>;
+
 export const landingPageSchema = z.object({
   id: z.string(),
   name: z.string(),

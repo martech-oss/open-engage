@@ -15,7 +15,10 @@ export const Route = createFileRoute("/_app/contacts/")({
     middlewares: [stripSearchParams(contactSearchDefaults)],
   },
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
+  loader: async ({ cause, context, deps }) => {
+    // While the page is open it keeps its rows until the next ones arrive; waiting here would
+    // replace the whole page, search box included, with the loading screen.
+    if (cause === "stay") return undefined;
     await Promise.all([
       context.queryClient.ensureQueryData(contactsQueryOptions(deps)),
       context.queryClient.ensureQueryData(contactOptionsQueryOptions()),

@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 
+import { invalidateEmailTemplateQueries } from "@/features/emails/email-api";
 import { useInvalidatingMutation } from "@/hooks/use-invalidating-mutation";
 import { orpcQuery } from "@/lib/orpc";
 import { invalidateProjectBriefQueries } from "@/lib/project-brief-cache";
@@ -14,7 +15,11 @@ export function automationDraftQueryOptions(id: string) {
 }
 
 export function formOptionsQueryOptions() {
-  return orpcQuery.website.listForms.queryOptions();
+  return orpcQuery.website.listFormOptions.queryOptions();
+}
+
+export function templateOptionsQueryOptions() {
+  return orpcQuery.emails.listTemplateOptions.queryOptions();
 }
 
 export function segmentOptionsQueryOptions() {
@@ -46,7 +51,7 @@ export function useApplyEmailSequence() {
     (queryClient, variables) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: orpcQuery.automations.list.key() }),
-        queryClient.invalidateQueries({ queryKey: orpcQuery.emails.listTemplates.key() }),
+        invalidateEmailTemplateQueries(queryClient),
         ...(variables.projectId ? [invalidateProjectBriefQueries(queryClient)] : []),
       ]),
   );
@@ -86,10 +91,22 @@ export function automationFilterCatalogQueryOptions() {
 export function automationStaticListsQueryOptions() {
   return orpcQuery.segments.list.queryOptions({ input: { kind: "static" } });
 }
+interface RunState {
+  status: string;
+}
+
+/** Follows running work closely; otherwise only looks for a run started elsewhere. */
+function pollWhile<T>(running: (data: T) => boolean) {
+  return (query: { state: { data: T | undefined } }): number =>
+    query.state.data !== undefined && running(query.state.data) ? 5_000 : 30_000;
+}
+const isRunning = (run: RunState) => ["enrolling", "running"].includes(run.status);
+const isActive = (enrollment: RunState) => enrollment.status === "active";
+
 export function automationRunsQueryOptions(id: string) {
   return {
     ...orpcQuery.automations.listRuns.queryOptions({ input: { id } }),
-    refetchInterval: 5000,
+    refetchInterval: pollWhile<RunState[]>((runs) => runs.some(isRunning)),
   };
 }
 export function automationRunDetailQueryOptions(id: string, runId: string, cursor?: string) {
@@ -97,13 +114,15 @@ export function automationRunDetailQueryOptions(id: string, runId: string, curso
     ...orpcQuery.automations.runDetail.queryOptions({
       input: { id, runId, ...(cursor ? { cursor } : {}) },
     }),
-    refetchInterval: 5000,
+    refetchInterval: pollWhile<{ run: RunState }>(({ run }) => isRunning(run)),
   };
 }
 export function automationEnrollmentDetailQueryOptions(id: string, enrollmentId: string) {
   return {
     ...orpcQuery.automations.enrollmentDetail.queryOptions({ input: { id, enrollmentId } }),
-    refetchInterval: 5000,
+    refetchInterval: pollWhile<RunState & { children: RunState[] }>(
+      (enrollment) => isActive(enrollment) || enrollment.children.some(isActive),
+    ),
   };
 }
 export function usePreviewAutomationRun() {
@@ -128,6 +147,6 @@ export function useCancelAutomationEnrollment() {
 export function automationEnrollmentsQueryOptions(id: string) {
   return {
     ...orpcQuery.automations.listEnrollments.queryOptions({ input: { id } }),
-    refetchInterval: 5000,
+    refetchInterval: pollWhile<RunState[]>((enrollments) => enrollments.some(isActive)),
   };
 }

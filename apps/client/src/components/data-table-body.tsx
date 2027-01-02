@@ -1,4 +1,4 @@
-import { flexRender, type ReactTable, type RowData } from "@tanstack/react-table";
+import type { ReactTable, RowData } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +12,7 @@ export function DataTableBody<T extends RowData>({
   table,
   columns,
   loading,
+  stale,
   skeletonRowCount,
   compact,
   showColumnVisibility,
@@ -20,6 +21,7 @@ export function DataTableBody<T extends RowData>({
   table: ReactTable<DataTableFeatures, T>;
   columns: DataTableColumn<T>[];
   loading: boolean;
+  stale: boolean;
   skeletonRowCount: number;
   compact: boolean;
   showColumnVisibility: boolean;
@@ -45,7 +47,11 @@ export function DataTableBody<T extends RowData>({
     );
   }
   return (
-    <TableBody>
+    <TableBody
+      inert={stale}
+      aria-busy={stale}
+      className={cn("transition-opacity", stale && "opacity-50")}
+    >
       {table.getRowModel().rows.map((row) => (
         <TableRow
           key={row.id}
@@ -77,17 +83,16 @@ export function DataTableBody<T extends RowData>({
           }
           tabIndex={onRowClick ? 0 : undefined}
         >
-          {row.getVisibleCells().map((cell) => (
-            <TableCell
-              key={cell.id}
-              className={cn(
-                compact && "py-0",
-                findDataTableColumn(columns, cell.column.id)?.cellClassName,
-              )}
-            >
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-            </TableCell>
-          ))}
+          {/* Calls the renderer instead of mounting it as a component: its identity changes on
+              every page render, which would remount each cell and drop an input's focus. */}
+          {table.getVisibleLeafColumns().map(({ id }) => {
+            const column = findDataTableColumn(columns, id);
+            return (
+              <TableCell key={id} className={cn(compact && "py-0", column?.cellClassName)}>
+                {column?.cell(row.original)}
+              </TableCell>
+            );
+          })}
           {showColumnVisibility ? <TableCell className={cn(compact && "py-0")} /> : null}
         </TableRow>
       ))}

@@ -94,6 +94,20 @@ describe("initial route loaders", () => {
     expect(cache.counts).toEqual(new Map([[keyOf(emailBrandProfileQueryOptions()), 1]]));
   });
 
+  for (const [name, loadRoute] of [
+    ["companies", () => import("./_app.companies.index")],
+    ["contacts", () => import("./_app.contacts.index")],
+    ["deals", () => import("./_app.deals.index")],
+  ] as const) {
+    it(`${name} does not hold the open page back for a new search`, async () => {
+      const { Route } = await loadRoute();
+      const cache = new PrefetchCache();
+      const loader = Route.options.loader as (input: unknown) => Promise<unknown>;
+      await loader({ cause: "stay", deps: { q: "acme" }, context: { queryClient: cache } });
+      expect(cache.counts.size).toBe(0);
+    });
+  }
+
   const preloadOnlyRoutes = [
     ["automation detail", () => import("./_app.automations.$id")],
     ["project detail", () => import("./_app.projects.$id")],

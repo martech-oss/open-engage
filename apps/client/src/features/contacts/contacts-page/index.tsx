@@ -79,6 +79,7 @@ export function ContactsPage({ initialSearch }: { initialSearch: ContactSearch }
           contacts={controller.contacts}
           columns={controller.columns}
           loading={controller.loading}
+          stale={controller.stale}
           pagination={controller.pagination}
           onOpen={controller.setActiveContactId}
         />

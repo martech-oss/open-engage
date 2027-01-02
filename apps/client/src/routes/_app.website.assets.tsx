@@ -16,9 +16,11 @@ export const Route = createFileRoute("/_app/website/assets")({
     middlewares: [stripSearchParams(assetSearchDefaults)],
   },
   loaderDeps: ({ search }) => search,
-  loader: async ({ deps, context }) => {
+  loader: async ({ cause, deps, context }) => {
+    // While the page is open it keeps its rows until the next ones arrive; waiting here would
+    // replace the whole page, search box included, with the loading screen.
     const [, workspace] = await Promise.all([
-      context.queryClient.ensureQueryData(assetsQueryOptions(deps)),
+      cause === "stay" ? undefined : context.queryClient.ensureQueryData(assetsQueryOptions(deps)),
       ensureWorkspace(context.queryClient),
     ]);
     return { capabilities: workspace.capabilities };

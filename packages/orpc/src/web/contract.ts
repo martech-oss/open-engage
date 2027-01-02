@@ -14,6 +14,7 @@ import {
   landingPageSchema,
   landingPageWriteSchema,
   signupFormCreateSchema,
+  signupFormOptionSchema,
   signupFormSchema,
   signupFormWriteSchema,
   siteMessageSchema,
@@ -129,6 +130,11 @@ export const websiteContract = {
     .meta(openapi({ method: "GET", path: "/website/forms" }))
     .errors(workspaceErrors)
     .output(z.array(signupFormSchema)),
+  // A distinct path, so it never collides with /website/forms/{id}.
+  listFormOptions: oc
+    .meta(openapi({ method: "GET", path: "/website/options/forms" }))
+    .errors(workspaceErrors)
+    .output(z.array(signupFormOptionSchema)),
   createForm: oc
     .meta(openapi({ method: "POST", path: "/website/forms", successStatus: 201 }))
     .errors({

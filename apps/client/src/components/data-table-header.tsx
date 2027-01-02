@@ -1,4 +1,4 @@
-import { flexRender, type ReactTable, type RowData } from "@tanstack/react-table";
+import type { ReactTable, RowData } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -52,11 +52,11 @@ export function DataTableHeader<T extends RowData>({
                     className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     onClick={header.column.getToggleSortingHandler()}
                   >
-                    {flexRender(header.column.columnDef.header, header.getContext())}
+                    {column?.header}
                     <SortIcon sorted={sorted} />
                   </button>
                 ) : (
-                  flexRender(header.column.columnDef.header, header.getContext())
+                  column?.header
                 )}
               </TableHead>
             );

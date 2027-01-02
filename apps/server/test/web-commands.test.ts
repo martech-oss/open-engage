@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { defaultEmailDocumentV2 } from "@openengage/core/messaging";
 import {
   emptyLandingPageDocument,
   landingPageCreateSchema,
@@ -163,6 +164,47 @@ describe("Web commands", () => {
     const form = { name: "Select", slug: "select", definition };
     expect(signupFormWriteSchema.safeParse(form).success).toBe(false);
     expect(signupFormWriteSchema.shape.definition.safeParse({ fields: [] }).success).toBe(true);
+  });
+
+  it("lists forms and templates for pickers without their content", async () => {
+    const { client } = await seedWorkspaceClient(env.DB);
+    const form = await client.website.createForm({ name: "Signup", definition: {} });
+    const closed = await client.website.createForm({ name: "Closed", definition: {} });
+    await client.website.archiveForm({ id: closed.id });
+    const template = (name: string) =>
+      client.emails.createTemplate({
+        name,
+        purpose: "transactional",
+        subject: `${name} subject`,
+        content: defaultEmailDocumentV2(),
+      });
+    const published = await template("Published");
+    const draft = await template("Draft");
+    const archived = await template("Archived");
+    await client.emails.publishTemplate({ id: published.id });
+    await client.emails.archiveTemplate({ id: archived.id });
+
+    expect(await client.website.listFormOptions()).toEqual([{ id: form.id, name: "Signup" }]);
+    const options = await client.emails.listTemplateOptions();
+    expect(options).toHaveLength(2);
+    expect(options).toEqual(
+      expect.arrayContaining([
+        {
+          id: published.id,
+          name: "Published",
+          purpose: "transactional",
+          subject: "Published subject",
+          sendable: true,
+        },
+        {
+          id: draft.id,
+          name: "Draft",
+          purpose: "transactional",
+          subject: "Draft subject",
+          sendable: false,
+        },
+      ]),
+    );
   });
 
   it("retries an automatic form slug after a real unique collision, but returns explicit conflicts", async () => {

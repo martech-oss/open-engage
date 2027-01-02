@@ -49,7 +49,6 @@ export function formatStageTotal(deals: Pick<DealSummary, "currency" | "value">[
 export function DealBoard({
   pipeline,
   deals,
-  movingId,
   onMove,
   onCreate,
   onAddStage,
@@ -58,7 +57,6 @@ export function DealBoard({
 }: {
   pipeline: DealPipeline;
   deals: DealSummary[];
-  movingId: string | null;
   onMove: (dealId: string, stageId: string) => Promise<void>;
   onCreate: () => void;
   onAddStage: () => void;
@@ -133,7 +131,7 @@ export function DealBoard({
                     key={deal.id}
                     size="sm"
                     className={cn("bg-card", draggedDealId === deal.id && "opacity-50")}
-                    draggable={movingId !== deal.id}
+                    draggable
                     onDragStart={(event) => {
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", deal.id);
@@ -179,7 +177,7 @@ export function DealBoard({
                         variant="ghost"
                         size="icon-xs"
                         aria-label="前のステージへ移動"
-                        disabled={index === 0 || movingId === deal.id}
+                        disabled={index === 0}
                         onClick={() => {
                           const previous = pipeline.stages[index - 1];
                           if (previous) void onMove(deal.id, previous.id);
@@ -191,7 +189,7 @@ export function DealBoard({
                         variant="ghost"
                         size="icon-xs"
                         aria-label="次のステージへ移動"
-                        disabled={index === pipeline.stages.length - 1 || movingId === deal.id}
+                        disabled={index === pipeline.stages.length - 1}
                         onClick={() => {
                           const next = pipeline.stages[index + 1];
                           if (next) void onMove(deal.id, next.id);

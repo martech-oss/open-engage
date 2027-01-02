@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 import { formatBytes, type AssetSearch, type AssetSummary } from "../asset-api";
 import { AssetKindBadge, AssetThumbnail, AssetVisibilityBadge } from "../asset-bits";
@@ -13,6 +14,7 @@ export function AssetCollectionView({
   items,
   total,
   loading,
+  stale,
   pagination,
   columns,
   renderActions,
@@ -21,6 +23,7 @@ export function AssetCollectionView({
   items: AssetSummary[];
   total: number;
   loading: boolean;
+  stale: boolean;
   pagination: AssetPagination;
   columns: DataTableColumn<AssetSummary>[];
   renderActions: (asset: AssetSummary) => ReactNode;
@@ -38,6 +41,7 @@ export function AssetCollectionView({
             rowKey={(asset) => asset.id}
             caption="アセット一覧"
             loading={loading}
+            stale={stale}
             emptyTitle="アセットがありません"
             emptyDescription="画像やeBook、スライドをアップロードして共有できます。"
             pagination={pagination}
@@ -57,7 +61,14 @@ export function AssetCollectionView({
             アセットがありません。画像やeBook、スライドをアップロードして共有できます。
           </p>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul
+            inert={stale}
+            aria-busy={stale}
+            className={cn(
+              "grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+              stale && "opacity-50",
+            )}
+          >
             {items.map((asset) => (
               <li key={asset.id} className="flex flex-col overflow-hidden rounded-lg border">
                 <div className="flex aspect-video items-center justify-center overflow-hidden bg-muted">

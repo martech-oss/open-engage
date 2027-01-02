@@ -8,6 +8,10 @@ export const listFormsProcedure = authed.website.listForms.handler(({ context })
   new SignupFormRepository(context.database, context.workspace).listSignupForms(),
 );
 
+export const listFormOptionsProcedure = authed.website.listFormOptions.handler(({ context }) =>
+  new SignupFormRepository(context.database, context.workspace).listSignupFormOptions(),
+);
+
 export const createFormProcedure = authed.website.createForm.handler(
   async ({ context, input, errors }) => {
     requireRole(context.workspace.role, "marketer", errors.FORBIDDEN);
@@ -67,6 +71,7 @@ export const archiveFormProcedure = authed.website.archiveForm.handler(
 
 export const formProcedures = {
   listForms: listFormsProcedure,
+  listFormOptions: listFormOptionsProcedure,
   createForm: createFormProcedure,
   updateForm: updateFormProcedure,
   archiveForm: archiveFormProcedure,

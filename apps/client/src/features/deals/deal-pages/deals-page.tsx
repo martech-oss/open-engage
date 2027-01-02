@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, FormNativeSelect, FormSelectOption, PageLayout } from "@/components/app-ui";
@@ -21,6 +21,7 @@ import {
 } from "@/features/deals/deal-api";
 import { useUrlSearchDraft } from "@/hooks/use-url-search-draft";
 import { getErrorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 
 import { DealBoard } from "../deal-board";
 import { DealForm } from "../deal-forms";
@@ -30,7 +31,10 @@ import { DealStageForm, type DealStageDraft } from "../deal-stage-form";
 export function DealsPage({ search }: { search: DealSearch }): ReactNode {
   const navigate = useNavigate();
   const { data: options } = useSuspenseQuery(dealOptionsQueryOptions());
-  const { data: deals } = useSuspenseQuery(dealsQueryOptions(search));
+  // The previous board stays on screen while the next one loads.
+  const shownSearch = useDeferredValue(search);
+  const stale = shownSearch !== search;
+  const { data: deals } = useSuspenseQuery(dealsQueryOptions(shownSearch));
   const [query, setQuery] = useUrlSearchDraft({
     value: search.q,
     onCommit: (value) => {
@@ -40,11 +44,11 @@ export function DealsPage({ search }: { search: DealSearch }): ReactNode {
   const [showCreate, setShowCreate] = useState(false);
   const [pipelineForm, setPipelineForm] = useState<"create" | "edit" | null>(null);
   const [stageForm, setStageForm] = useState<"add" | DealStage | null>(null);
-  const [movingId, setMovingId] = useState<string | null>(null);
-  const activePipeline =
-    options.pipelines.find((pipeline) => pipeline.id === search.pipelineId) ??
+  const pipelineOf = (id: string) =>
+    options.pipelines.find((pipeline) => pipeline.id === id) ??
     options.pipelines.find((pipeline) => pipeline.isDefault) ??
     options.pipelines[0];
+  const activePipeline = pipelineOf(shownSearch.pipelineId);
 
   const createDeal = useCreateDeal();
   const moveDeal = useMoveDeal();
@@ -87,13 +91,10 @@ export function DealsPage({ search }: { search: DealSearch }): ReactNode {
   }
 
   async function move(dealId: string, stageId: string): Promise<void> {
-    setMovingId(dealId);
     try {
       await moveDeal.mutateAsync({ id: dealId, stageId });
     } catch (caught) {
       toast.error(getErrorMessage(caught, "ステージを変更できませんでした"));
-    } finally {
-      setMovingId(null);
     }
   }
 
@@ -114,7 +115,7 @@ export function DealsPage({ search }: { search: DealSearch }): ReactNode {
               <FormNativeSelect
                 label="パイプライン"
                 name="pipeline"
-                value={activePipeline?.id ?? ""}
+                value={pipelineOf(search.pipelineId)?.id ?? ""}
                 onChange={(event) =>
                   void navigate({
                     to: "/deals",
@@ -182,19 +183,20 @@ export function DealsPage({ search }: { search: DealSearch }): ReactNode {
       </Card>
 
       {activePipeline ? (
-        <DealBoard
-          pipeline={activePipeline}
-          deals={deals.items}
-          movingId={movingId}
-          onMove={move}
-          onCreate={() => setShowCreate(true)}
-          onAddStage={() => setStageForm("add")}
-          onEditStage={(stageId) => {
-            const stage = activePipeline.stages.find((item) => item.id === stageId);
-            if (stage) setStageForm(stage);
-          }}
-          onDeleteStage={(stageId) => void deleteStage(stageId)}
-        />
+        <div inert={stale} className={cn("transition-opacity", stale && "opacity-50")}>
+          <DealBoard
+            pipeline={activePipeline}
+            deals={deals.items}
+            onMove={move}
+            onCreate={() => setShowCreate(true)}
+            onAddStage={() => setStageForm("add")}
+            onEditStage={(stageId) => {
+              const stage = activePipeline.stages.find((item) => item.id === stageId);
+              if (stage) setStageForm(stage);
+            }}
+            onDeleteStage={(stageId) => void deleteStage(stageId)}
+          />
+        </div>
       ) : (
         <EmptyState
           title="パイプラインがありません"

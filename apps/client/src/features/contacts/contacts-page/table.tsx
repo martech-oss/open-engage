@@ -7,12 +7,14 @@ export function ContactsTable({
   contacts,
   columns,
   loading,
+  stale,
   pagination,
   onOpen,
 }: {
   contacts: ContactSummary[];
   columns: DataTableColumn<ContactSummary>[];
   loading: boolean;
+  stale: boolean;
   pagination: {
     hasNextPage: boolean;
     hasPreviousPage: boolean;
@@ -31,6 +33,7 @@ export function ContactsTable({
       rowKey={(contact) => contact.id}
       caption="連絡先一覧"
       loading={loading}
+      stale={stale}
       skeletonRowCount={12}
       emptyTitle="条件に一致する連絡先がありません"
       emptyDescription="検索条件を変更するか、新しい連絡先を追加してください。"

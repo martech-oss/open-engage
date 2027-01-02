@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useInvalidatingMutation } from "@/hooks/use-invalidating-mutation";
 import { orpcQuery } from "@/lib/orpc";
@@ -106,6 +106,13 @@ function invalidateDealQueries(queryClient: QueryClient, dealId?: string) {
       : []),
     queryClient.invalidateQueries({ queryKey: orpcQuery.deals.list.key() }),
     queryClient.invalidateQueries({ queryKey: orpcQuery.deals.listTasks.key() }),
+  ]);
+}
+
+/** Only a pipeline change alters the form options; a deal change does not. */
+function invalidatePipelineQueries(queryClient: QueryClient) {
+  return Promise.all([
+    invalidateDealQueries(queryClient),
     queryClient.invalidateQueries({ queryKey: orpcQuery.deals.options.key() }),
   ]);
 }
@@ -116,15 +123,61 @@ export function useCreateDeal() {
   );
 }
 
+type DealListData = { items: DealSummary[] };
+
+function setDealStage(
+  queryClient: QueryClient,
+  dealId: string,
+  stage: (deal: DealSummary) => Partial<DealSummary>,
+): void {
+  queryClient.setQueriesData<DealListData>({ queryKey: orpcQuery.deals.list.key() }, (list) =>
+    list
+      ? {
+          ...list,
+          items: list.items.map((deal) =>
+            deal.id === dealId ? { ...deal, ...stage(deal) } : deal,
+          ),
+        }
+      : list,
+  );
+}
+
 /**
- * onSuccess returns the invalidation promise instead of firing it and
- * forgetting, so the kanban board's busy state clears only after the list
- * has refetched with the deal's new stage — otherwise the move controls
- * would re-enable a beat before the card actually settles into its column.
+ * The card changes column at once and returns if the server refuses. Moves are
+ * sent one after another, so the last one made is the one that stays, and the
+ * list is read again only after the final move: an earlier read would still
+ * have the old column for a card whose move is waiting.
  */
 export function useMoveDeal() {
-  return useInvalidatingMutation(orpcQuery.deals.move.mutationOptions(), (queryClient) =>
-    invalidateDealQueries(queryClient),
+  const queryClient = useQueryClient();
+  const moves = { mutationKey: orpcQuery.deals.move.mutationKey() };
+  return useMutation(
+    orpcQuery.deals.move.mutationOptions({
+      scope: { id: "deal-move" },
+      onMutate: async ({ id, stageId }) => {
+        // A list still on its first load has nothing to protect, and cancelling it would fail the page.
+        await queryClient.cancelQueries({
+          queryKey: orpcQuery.deals.list.key(),
+          predicate: (query) => query.state.data !== undefined,
+        });
+        const previous = queryClient
+          .getQueriesData<DealListData>({ queryKey: orpcQuery.deals.list.key() })
+          .flatMap(([, list]) => list?.items ?? [])
+          .find((deal) => deal.id === id);
+        setDealStage(queryClient, id, () => ({ stageId }));
+        return { previousStageId: previous?.stageId };
+      },
+      onError: (_error, { id, stageId }, context) => {
+        const previousStageId = context?.previousStageId;
+        if (previousStageId === undefined) return;
+        setDealStage(queryClient, id, (deal) =>
+          deal.stageId === stageId ? { stageId: previousStageId } : {},
+        );
+      },
+      onSettled: (_data, _error, { id }) => {
+        if (queryClient.isMutating(moves) === 1) void invalidateDealQueries(queryClient, id);
+      },
+    }),
   );
 }
 
@@ -164,18 +217,18 @@ export function useDeleteDealTask() {
 
 export function useCreateDealPipeline() {
   return useInvalidatingMutation(orpcQuery.deals.createPipeline.mutationOptions(), (queryClient) =>
-    invalidateDealQueries(queryClient),
+    invalidatePipelineQueries(queryClient),
   );
 }
 
 export function useUpdateDealPipeline() {
   return useInvalidatingMutation(orpcQuery.deals.updatePipeline.mutationOptions(), (queryClient) =>
-    invalidateDealQueries(queryClient),
+    invalidatePipelineQueries(queryClient),
   );
 }
 
 export function useArchiveDealPipeline() {
   return useInvalidatingMutation(orpcQuery.deals.archivePipeline.mutationOptions(), (queryClient) =>
-    invalidateDealQueries(queryClient),
+    invalidatePipelineQueries(queryClient),
   );
 }

@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@/components/ui/sidebar", () => ({ SidebarTrigger: () => null }));
 vi.mock("./email-api", () => ({
-  emailTemplateOptionsQueryOptions: () => ({}),
+  emailTemplatesQueryOptions: () => ({}),
   emailVariablesListQueryOptions: () => ({}),
 }));
 vi.mock("./email-tables", () => ({ TemplateTable: () => null }));

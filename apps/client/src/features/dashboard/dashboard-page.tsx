@@ -11,8 +11,8 @@ import {
   PageLayout,
   SimpleEmpty,
 } from "@/components/app-ui";
-import { SimpleBarChart } from "@/components/app-ui/bar-chart";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardQueryOptions } from "@/features/dashboard/dashboard-api";
 import { formatMoney } from "@/lib/format";
 import { CONTACT_EVENT_LABELS, contactEventTone } from "@/lib/status-labels";
@@ -21,6 +21,10 @@ import type { Dashboard } from "@openengage/core/reports";
 
 import { AutomationRows, DeltaChip, Panel } from "./dashboard-widgets";
 
+// The chart library is larger than the rest of the page, so the figures do not wait for it.
+const SimpleBarChart = lazy(async () => ({
+  default: (await import("@/components/app-ui/bar-chart")).SimpleBarChart,
+}));
 const MonitorContact = lazy(async () => ({
   default: (await import("./monitor-contact")).MonitorContact,
 }));
@@ -300,16 +304,18 @@ function DeliveryTrend({ deliveries }: { deliveries: Dashboard["deliveries"] }) 
       {health.points.every((point) => point.sends === 0) ? (
         <SimpleEmpty compact label="この期間の配信データはありません" />
       ) : (
-        <SimpleBarChart
-          data={health.points.map((point) => ({ ...point }))}
-          height={180}
-          stacked
-          valueFormat={(value) => `${value.toLocaleString()}件`}
-          series={[
-            { key: "delivered", label: "到達", color: "var(--primary)" },
-            { key: "undelivered", label: "到達未確認", color: "var(--chart-4)" },
-          ]}
-        />
+        <Suspense fallback={<Skeleton className="h-[180px] w-full" />}>
+          <SimpleBarChart
+            data={health.points.map((point) => ({ ...point }))}
+            height={180}
+            stacked
+            valueFormat={(value) => `${value.toLocaleString()}件`}
+            series={[
+              { key: "delivered", label: "到達", color: "var(--primary)" },
+              { key: "undelivered", label: "到達未確認", color: "var(--chart-4)" },
+            ]}
+          />
+        </Suspense>
       )}
     </div>
   );

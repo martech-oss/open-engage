@@ -59,11 +59,9 @@ export function VariableReference({ variables }: { variables: MessageVariable[] 
 
 export function VariableTable({
   items,
-  loading,
   onEdit,
 }: {
   items: MessageVariable[];
-  loading: boolean;
   onEdit: (variable: MessageVariable) => void;
 }): ReactNode {
   const { formatDateTime } = useWorkspaceFormatters();
@@ -137,7 +135,6 @@ export function VariableTable({
         rows={items}
         rowKey={(variable) => variable.id}
         caption="メッセージ変数一覧"
-        loading={loading}
         skeletonRowCount={2}
         emptyTitle="メッセージ変数がありません"
         emptyDescription="ブランド名、会社住所、共通署名などを登録できます。"

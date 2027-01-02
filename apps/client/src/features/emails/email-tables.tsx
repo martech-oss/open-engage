@@ -16,11 +16,9 @@ import { useWorkspaceFormatters } from "@/lib/workspace-time";
 
 export function TemplateTable({
   items,
-  loading,
   onEdit,
 }: {
   items: EmailTemplate[];
-  loading: boolean;
   onEdit: (template: EmailTemplate) => void;
 }): ReactNode {
   const { formatDateTime } = useWorkspaceFormatters();
@@ -136,7 +134,6 @@ export function TemplateTable({
         rows={items}
         rowKey={(template) => template.id}
         caption="メールテンプレート一覧"
-        loading={loading}
         skeletonRowCount={3}
         emptyTitle="テンプレートがありません"
         emptyDescription="AIまたは手動でメールテンプレートを作成してください。"

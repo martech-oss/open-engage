@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { ProjectsPage } from "./projects-page";
@@ -58,16 +58,18 @@ it("retains the create action for authorized users", () => {
   expect(screen.getByRole("button", { name: "施策を作成" })).toBeTruthy();
 });
 
-it("restores URL queries and synchronizes navigation changes", () => {
+it("restores URL queries and synchronizes navigation changes", async () => {
   const search = { view: "projects", q: "参加者" } as Parameters<typeof ProjectsPage>[0]["search"];
   const { rerender } = render(<ProjectsPage search={search} />);
   expect((screen.getByLabelText("施策を検索") as HTMLInputElement).value).toBe("参加者");
   fireEvent.change(screen.getByLabelText("施策を検索"), { target: { value: "秋" } });
-  expect(state.navigate).toHaveBeenCalledWith({
-    to: "/projects",
-    search: { ...search, q: "秋" },
-    replace: true,
-  });
+  await waitFor(() =>
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/projects",
+      search: { ...search, q: "秋" },
+      replace: true,
+    }),
+  );
   rerender(<ProjectsPage search={{ ...search, q: "別の条件" }} />);
   expect((screen.getByLabelText("施策を検索") as HTMLInputElement).value).toBe("別の条件");
 });

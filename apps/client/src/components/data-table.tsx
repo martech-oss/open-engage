@@ -28,6 +28,7 @@ export function DataTable<T extends RowData>({
   rowKey,
   caption,
   loading = false,
+  stale = false,
   skeletonRowCount = 5,
   emptyTitle,
   emptyDescription,
@@ -49,8 +50,6 @@ export function DataTable<T extends RowData>({
         accessorFn: localSorting && column.sortValue ? column.sortValue : () => "",
         enableSorting: localSorting && Boolean(column.sortValue),
         enableHiding: column.enableHiding ?? (column.key !== "select" && column.key !== "actions"),
-        header: () => column.header,
-        cell: ({ row }) => column.cell(row.original),
       })),
     [columns, localSorting],
   );
@@ -81,6 +80,7 @@ export function DataTable<T extends RowData>({
           table={table}
           columns={columns}
           loading={loading}
+          stale={stale}
           skeletonRowCount={skeletonRowCount}
           compact={compact}
           showColumnVisibility={showColumnVisibility}
