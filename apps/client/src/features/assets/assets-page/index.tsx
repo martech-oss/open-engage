@@ -55,6 +55,7 @@ export function AssetsPage({
         items={controller.items}
         total={controller.total}
         loading={controller.loading}
+        stale={controller.stale}
         pagination={controller.pagination}
         columns={columns}
         renderActions={renderActions}

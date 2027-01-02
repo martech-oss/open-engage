@@ -11,7 +11,7 @@ import {
 import { apiError } from "../auth/access";
 import type { AppEnvironment } from "../env";
 import { renderContent } from "../rendering/content-renderer";
-import { recordContactEvent } from "../runtime/contact-event-service";
+import { acceptContactEvent } from "../runtime/contact-event-intake";
 import { landingImageUrls } from "../web/landing-assets";
 import { renderLandingPage } from "../web/landing-renderer";
 import {
@@ -19,7 +19,7 @@ import {
   measurementSource,
   verifyMeasurementContext,
 } from "../web/measurement-service";
-import { selectLandingOptimization } from "../web/optimization-service";
+import { publishedDynamicContents, selectLandingOptimization } from "../web/optimization-service";
 import { VisitorIdentityService } from "../web/visitor-identity-service";
 import { safeJson } from "./http";
 
@@ -51,20 +51,21 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
       );
     }
     const origin = new URL(context.req.url).origin;
-    const measurementToken = await issueMeasurementToken(
-      context.env,
-      page.workspaceId,
-      version.id,
-      {
+    const [measurementToken, dynamic, imageUrls] = await Promise.all([
+      issueMeasurementToken(context.env, page.workspaceId, version.id, {
         pageId: page.id,
         visitorId: null,
         source: measurementSource({
           url: context.req.url,
           referrer: context.req.header("referer"),
         }),
-      },
-    );
-    const dynamic = await new OptimizationRepository(database, page).dynamic(page.id);
+      }),
+      new OptimizationRepository(database, page).dynamic(page.id),
+      landingImageUrls(database, page.workspaceId, version.document, origin, false),
+    ]);
+    // The page's meta policy restricts everything else. The app-wide default
+    // would also apply and block the inline consent and measurement script.
+    context.header("Content-Security-Policy", "frame-ancestors 'none'");
     return context.html(
       await renderLandingPage(version.publishedDocument ?? version.document, {
         origin,
@@ -72,15 +73,10 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
         pageSlug,
         measurementToken,
         formBindings: version.formBindings,
-        imageUrls: await landingImageUrls(
-          database,
-          page.workspaceId,
-          version.document,
-          origin,
-          false,
-        ),
-        dynamicContents: Object.fromEntries(
-          dynamic.map((content) => [content.slotId, content.fallbackHtml]),
+        imageUrls,
+        dynamicContents: publishedDynamicContents(
+          Object.fromEntries(dynamic.map((content) => [content.slotId, content.fallbackHtml])),
+          version.variableSnapshot,
         ),
         preview: false,
       }),
@@ -90,7 +86,8 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     const parsed = z
       .object({
         consent: z.literal(true),
-        visitorToken: z.string().max(2000).optional(),
+        // Cached pages send null on a first visit.
+        visitorToken: z.string().max(2000).nullish(),
         source: z.unknown().optional(),
       })
       .safeParse(await safeJson(context));
@@ -102,7 +99,7 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     if (!page?.publishedVersionId)
       return apiError(context, 404, "page_not_found", "ページが見つかりません");
     const identity = new VisitorIdentityService(database, context.env),
-      visitor = await identity.ensure(page.workspaceId, parsed.data.visitorToken);
+      visitor = await identity.ensure(page.workspaceId, parsed.data.visitorToken ?? undefined);
     const selection = await selectLandingOptimization(database, {
       workspaceId: page.workspaceId,
       pageId: page.id,
@@ -116,13 +113,11 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     );
     if (!version?.publishedAt)
       return apiError(context, 404, "page_not_found", "公開版が見つかりません");
-    const visitorToken = await identity.token(page.workspaceId, visitor.id),
-      origin = new URL(context.req.url).origin;
-    const measurementToken = await issueMeasurementToken(
-      context.env,
-      page.workspaceId,
-      version.id,
-      {
+    const origin = new URL(context.req.url).origin;
+    const [visitorToken, imageUrls, measurementToken] = await Promise.all([
+      identity.token(page.workspaceId, visitor.id),
+      landingImageUrls(database, page.workspaceId, version.document, origin, false),
+      issueMeasurementToken(context.env, page.workspaceId, version.id, {
         pageId: page.id,
         visitorId: visitor.id,
         source: measurementSource(parsed.data.source),
@@ -133,22 +128,19 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
               exposureId: selection.exposureId,
             }
           : {}),
-      },
-    );
+      }),
+    ]);
     const html = await renderLandingPage(version.publishedDocument ?? version.document, {
       origin,
       workspaceSlug,
       pageSlug,
       measurementToken,
       formBindings: version.formBindings,
-      imageUrls: await landingImageUrls(
-        database,
-        page.workspaceId,
-        version.document,
-        origin,
-        false,
+      imageUrls,
+      dynamicContents: publishedDynamicContents(
+        selection.dynamicContents,
+        version.variableSnapshot,
       ),
-      dynamicContents: selection.dynamicContents,
       preview: false,
       resolved: true,
       visitorToken,
@@ -186,7 +178,7 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
     )
       return context.json({ data: { accepted: false } }, 202);
     const occurredAt = new Date().toISOString();
-    await recordContactEvent(database, {
+    await acceptContactEvent(context, database, {
       workspaceId: measurement.workspaceId,
       contactId: visitor.contactId,
       visitorId: visitor.id,
@@ -200,7 +192,6 @@ export function registerPublicLandingRoutes(publicApp: Hono<AppEnvironment>): vo
           : {}),
       },
       occurredAt,
-      queue: context.env.JOBS_QUEUE,
     });
     return context.json({ data: { accepted: true } }, 202);
   });

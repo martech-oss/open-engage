@@ -75,8 +75,10 @@ export async function verifyMeasurementContext(
   if (options.visitorId && metadata.visitorId && metadata.visitorId !== options.visitorId)
     return null;
   const repository = new LandingDesignRepository(database, { workspaceId: signed.workspaceId });
-  const page = await repository.page(metadata.pageId),
-    version = await repository.version(metadata.pageId, signed.resourceId);
+  const [page, version] = await Promise.all([
+    repository.page(metadata.pageId),
+    repository.version(metadata.pageId, signed.resourceId),
+  ]);
   if (!page || !version?.publishedAt) return null;
   const binding = options.formId
     ? version.formBindings.find((item) => item.formId === options.formId)

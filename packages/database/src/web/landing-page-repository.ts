@@ -26,6 +26,19 @@ export type LandingPageUpdateOutcome =
   | { kind: "conflict" }
   | { kind: "ok"; id: string; versionId: string };
 
+function encodeBody(input: LandingPageWrite): { contentDocument: string; document: string | null } {
+  return {
+    contentDocument: landingPageContentCodec.encode(
+      input.content ?? contentDocumentSchema.parse({ schemaVersion: 1, blocks: [] }),
+    ),
+    document: input.document
+      ? JSON.stringify(input.document)
+      : input.content
+        ? null
+        : JSON.stringify(emptyLandingPageDocument(input.name)),
+  };
+}
+
 export class LandingPageRepository extends WorkspaceRepository {
   public async isSlugAvailable(slug: string): Promise<boolean> {
     const rows = await this.database.orm
@@ -95,16 +108,7 @@ export class LandingPageRepository extends WorkspaceRepository {
         workspaceId,
         pageId: id,
         version: 1,
-        contentDocument: input.content
-          ? landingPageContentCodec.encode(input.content)
-          : landingPageContentCodec.encode(
-              contentDocumentSchema.parse({ schemaVersion: 1, blocks: [] }),
-            ),
-        document: input.document
-          ? JSON.stringify(input.document)
-          : input.content
-            ? null
-            : JSON.stringify(emptyLandingPageDocument(input.name)),
+        ...encodeBody(input),
         publishedAt: input.content && input.status === "published" ? now : null,
         createdAt: now,
       }),
@@ -123,8 +127,17 @@ export class LandingPageRepository extends WorkspaceRepository {
         id: landingPages.id,
         status: landingPages.status,
         currentVersionId: landingPages.currentVersionId,
+        contentDocument: landingPageVersions.contentDocument,
+        document: landingPageVersions.document,
       })
       .from(landingPages)
+      .leftJoin(
+        landingPageVersions,
+        and(
+          eq(landingPageVersions.workspaceId, landingPages.workspaceId),
+          eq(landingPageVersions.id, landingPages.currentVersionId),
+        ),
+      )
       .where(and(eq(landingPages.workspaceId, workspaceId), eq(landingPages.id, id)))
       .get();
     if (!page) return { kind: "not_found" };
@@ -147,22 +160,17 @@ export class LandingPageRepository extends WorkspaceRepository {
     const versionId = uuidv7();
     const now = nowIso();
     const orm = this.database.orm;
+    // An edit that carries neither body, such as a rename, keeps the current one.
+    const keepsBody = !input.content && !input.document && page.contentDocument !== null;
     const insertVersion = orm.insert(landingPageVersions).values({
       id: versionId,
       workspaceId,
       // A concurrent edit or archive nulls the page id, failing the whole batch.
       pageId: sql`CASE WHEN EXISTS (SELECT 1 FROM landing_pages WHERE id = ${page.id} AND workspace_id = ${workspaceId} AND current_version_id = ${page.currentVersionId} AND status != 'archived') THEN ${page.id} ELSE NULL END`,
       version: nextVersion,
-      contentDocument: input.content
-        ? landingPageContentCodec.encode(input.content)
-        : landingPageContentCodec.encode(
-            contentDocumentSchema.parse({ schemaVersion: 1, blocks: [] }),
-          ),
-      document: input.document
-        ? JSON.stringify(input.document)
-        : input.content
-          ? null
-          : JSON.stringify(emptyLandingPageDocument(input.name)),
+      ...(keepsBody
+        ? { contentDocument: page.contentDocument!, document: page.document }
+        : encodeBody(input)),
       publishedAt: input.content && input.status === "published" ? now : null,
       createdAt: now,
     });

@@ -43,6 +43,7 @@ export function CompaniesListPage({ query }: { query: string }): ReactNode {
             rows={controller.companies}
             rowKey={(company) => company.id}
             caption="会社一覧"
+            stale={controller.stale}
             emptyTitle={
               controller.query ? "条件に一致する会社がありません" : "会社がまだありません"
             }

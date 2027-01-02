@@ -27,6 +27,7 @@ export function contactColumns({
   onSelectedChange,
   onOpen,
   onArchive,
+  canArchive,
 }: {
   contacts: ContactSummary[];
   formatRelativeTime: (value: string) => string;
@@ -34,6 +35,7 @@ export function contactColumns({
   onSelectedChange: (next: Set<string>) => void;
   onOpen: (contact: ContactSummary) => void;
   onArchive: (contact: ContactSummary) => void;
+  canArchive: boolean;
 }): DataTableColumn<ContactSummary>[] {
   const allVisibleSelected =
     contacts.length > 0 && contacts.every((contact) => selected.has(contact.id));
@@ -155,9 +157,11 @@ export function contactColumns({
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => onOpen(contact)}>詳細を開く</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onArchive(contact)}>
-                {contact.status === "archived" ? "復元" : "アーカイブ"}
-              </DropdownMenuItem>
+              {canArchive ? (
+                <DropdownMenuItem onClick={() => onArchive(contact)}>
+                  {contact.status === "archived" ? "復元" : "アーカイブ"}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

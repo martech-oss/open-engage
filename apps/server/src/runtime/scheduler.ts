@@ -1,3 +1,5 @@
+import type { AutomationJobClaim } from "@openengage/database/automations";
+
 import type { AutomationJobQueueMessage } from "../platform/queue-messages";
 import { publishQueueBatches, type QueuePublisher } from "../platform/queue-publisher";
 
@@ -25,8 +27,17 @@ export async function runScheduledTasks(
   if (failures.length > 1) throw new AggregateError(failures, "Scheduled tasks failed");
 }
 
-type Claim = { id: string; leaseId: string };
-export interface AutomationDispatchPorts {
+/** A claim returns to the cron when the queue has not run it in time. */
+const AUTOMATION_LEASE_MS = 5 * 60_000;
+/** Jobs one cron tick hands to the queue, shared by every workspace with due work. */
+const AUTOMATION_DISPATCH_BUDGET = 1_000;
+
+export interface AutomationClaimPorts {
+  returnClaimsToPending(claims: readonly AutomationJobClaim[], now: string): Promise<void>;
+  queue: QueuePublisher<AutomationJobQueueMessage>;
+}
+
+export interface AutomationDispatchPorts extends AutomationClaimPorts {
   recoverExpiredJobs(now: string): Promise<void>;
   workspacesWithDueJobs(now: string, limit: number): Promise<Array<{ workspaceId: string }>>;
   claimDueJobs(
@@ -34,9 +45,7 @@ export interface AutomationDispatchPorts {
     leaseUntil: string,
     limit: number,
     workspaceId: string,
-  ): Promise<Claim[]>;
-  returnClaimsToPending(claims: readonly Claim[], now: string): Promise<void>;
-  queue: QueuePublisher<AutomationJobQueueMessage>;
+  ): Promise<AutomationJobClaim[]>;
 }
 
 export async function dispatchDueAutomationJobs(
@@ -44,19 +53,66 @@ export async function dispatchDueAutomationJobs(
   clock: Date,
 ): Promise<void> {
   const now = clock.toISOString();
-  const leaseUntil = new Date(clock.getTime() + 5 * 60_000).toISOString();
   await ports.recoverExpiredJobs(now);
-  const workspaces = await ports.workspacesWithDueJobs(now, 50);
-  const claims: Claim[] = [];
+  const claims: AutomationJobClaim[] = [];
+  await publishAutomationClaims(ports, claims, now, async () => {
+    let waiting = await ports.workspacesWithDueJobs(now, 50);
+    // Each round splits what is left evenly, then offers the unused part to the
+    // workspaces that filled their share: one busy workspace may use the whole
+    // budget, but never at the expense of another one's share.
+    while (waiting.length > 0 && claims.length < AUTOMATION_DISPATCH_BUDGET) {
+      const full: typeof waiting = [];
+      for (const [index, workspace] of waiting.entries()) {
+        const share = Math.ceil(
+          (AUTOMATION_DISPATCH_BUDGET - claims.length) / (waiting.length - index),
+        );
+        if (share === 0) break;
+        const claimed = await ports.claimDueJobs(
+          now,
+          automationLeaseUntil(clock),
+          share,
+          workspace.workspaceId,
+        );
+        claims.push(...claimed);
+        if (claimed.length === share) full.push(workspace);
+      }
+      waiting = full;
+    }
+  });
+}
+
+/** Sends the next node of an enrollment straight to the queue; the cron covers a failure. */
+export async function dispatchEnrollmentJobs(
+  ports: AutomationClaimPorts & {
+    claimEnrollmentJobs(now: string, leaseUntil: string): Promise<AutomationJobClaim[]>;
+  },
+  clock: Date,
+): Promise<void> {
+  const now = clock.toISOString();
+  const claims: AutomationJobClaim[] = [];
+  await publishAutomationClaims(ports, claims, now, async () => {
+    claims.push(...(await ports.claimEnrollmentJobs(now, automationLeaseUntil(clock))));
+  });
+}
+
+function automationLeaseUntil(clock: Date): string {
+  return new Date(clock.getTime() + AUTOMATION_LEASE_MS).toISOString();
+}
+
+/** Publishes what `claim` collected and returns every unpublished claim on failure. */
+async function publishAutomationClaims(
+  ports: AutomationClaimPorts,
+  claims: AutomationJobClaim[],
+  now: string,
+  claim: () => Promise<void>,
+): Promise<void> {
   let published = 0;
   try {
-    for (const workspace of workspaces) {
-      claims.push(...(await ports.claimDueJobs(now, leaseUntil, 20, workspace.workspaceId)));
-    }
+    await claim();
     await publishQueueBatches(
       ports.queue,
-      claims.map((claim) => ({
-        body: { kind: "automation_job" as const, jobId: claim.id, leaseId: claim.leaseId },
+      claims.map(({ id, leaseId }) => ({
+        body: { kind: "automation_job" as const, jobId: id, leaseId },
       })),
       (count) => {
         published += count;

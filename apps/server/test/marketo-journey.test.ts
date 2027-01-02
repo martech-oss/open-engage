@@ -19,10 +19,9 @@ import {
 } from "../src/automations/run-service";
 import { processAutomationJob } from "../src/automations/worker";
 import { createAutomationExecutionDependencies } from "../src/runtime/automation-execution";
-import { runtimeWithJobsQueue } from "./automation-recovery-test-support";
 import { createSessionFixtureClient, seedMember, seedWorkspaceClient } from "./factory";
+import { jobsQueueRuntime } from "./jobs-queue-support";
 import { addProjectBriefMember, projectBriefInput } from "./project-brief-test-support";
-import { queueDouble } from "./queue-double";
 
 function clonedResource(preview: ProjectClonePreview, kind: string, sourceId: string) {
   const resource = preview.resources.find(
@@ -296,7 +295,7 @@ it("runs a cloned campaign from acquisition to success", { timeout: 30_000 }, as
     idempotencyKey: "journey-reviewed-contact",
   });
   const beforeSuccess = nowIso();
-  const queue = queueDouble();
+  const { queue, runtime, drain } = jobsQueueRuntime();
   await dispatchScheduledAutomationRuns(database, new Date(slot), 100, queue);
   const runs = await client.automations.listRuns({ id: targetParent.targetId });
   expect(runs).toHaveLength(1);
@@ -305,7 +304,6 @@ it("runs a cloned campaign from acquisition to success", { timeout: 30_000 }, as
   await processAutomationRun(runId, workspaceId, database, 100, queue);
   const engine = new AutomationJobRepository(database);
   const calls = new AutomationCallRepository(database);
-  const runtime = runtimeWithJobsQueue(queue);
   for (let round = 0; round < 12; round++) {
     await calls.recover(nowIso());
     for (const job of await engine.claimDueJobs(
@@ -317,6 +315,7 @@ it("runs a cloned campaign from acquisition to success", { timeout: 30_000 }, as
         job.leaseId,
         createAutomationExecutionDependencies(runtime),
       );
+    await drain();
   }
   await new AutomationRunRepository(database, owner).refresh(runId);
   const completedRun = await client.automations.runDetail({ id: targetParent.targetId, runId });

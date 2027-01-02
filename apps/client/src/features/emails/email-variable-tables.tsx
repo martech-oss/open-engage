@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/app-ui";
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import { type DataTableColumn, DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,11 +59,9 @@ export function VariableReference({ variables }: { variables: MessageVariable[] 
 
 export function VariableTable({
   items,
-  loading,
   onEdit,
 }: {
   items: MessageVariable[];
-  loading: boolean;
   onEdit: (variable: MessageVariable) => void;
 }): ReactNode {
   const { formatDateTime } = useWorkspaceFormatters();
@@ -123,7 +121,7 @@ export function VariableTable({
             <Pencil data-icon="inline-start" />
             編集
           </Button>
-          <ArchiveConfirm label={variable.name} onConfirm={() => void archive(variable)} />
+          <AdminArchiveConfirm label={variable.name} onConfirm={() => void archive(variable)} />
         </div>
       ),
       headClassName: "text-right",
@@ -137,7 +135,6 @@ export function VariableTable({
         rows={items}
         rowKey={(variable) => variable.id}
         caption="メッセージ変数一覧"
-        loading={loading}
         skeletonRowCount={2}
         emptyTitle="メッセージ変数がありません"
         emptyDescription="ブランド名、会社住所、共通署名などを登録できます。"

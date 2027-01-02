@@ -74,6 +74,9 @@ export const platformContract = {
     .errors({
       ...authedErrors,
       DEAD_LETTER_NOT_FOUND: { message: "DLQ項目が見つかりません" },
+      DEAD_LETTER_NOT_REPLAYABLE: {
+        message: "対象の処理が進んでいるか終了しているため、再実行できません",
+      },
     })
     .input(idInput)
     .output(ackSchema),

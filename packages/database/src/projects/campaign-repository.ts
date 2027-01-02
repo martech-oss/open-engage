@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 
 import type { ProjectResourceType } from "@openengage/core/projects";
 
@@ -107,6 +107,19 @@ export interface CampaignAttributionRow {
   cost: number;
 }
 
+function wonDeals(workspaceId: string, range: ReportDateRange, currency: string): SQL {
+  return sql`SELECT ${deals.id} AS deal_id, ${deals.contactId} AS contact_id,
+               ${deals.value} AS value, ${deals.wonAt} AS won_at
+        FROM ${deals}
+        WHERE ${deals.workspaceId} = ${workspaceId}
+          AND ${deals.status} = 'won'
+          AND ${deals.archivedAt} IS NULL
+          AND ${deals.currency} = ${currency}
+          AND ${deals.contactId} IS NOT NULL
+          AND ${deals.wonAt} >= ${range.fromTimestamp}
+          AND ${deals.wonAt} < ${range.toExclusiveTimestamp}`;
+}
+
 /**
  * Attribution reads. Influence counts every project that touched the contact
  * before the deal closed; first- and last-touch split the same revenue by
@@ -131,18 +144,7 @@ export class CampaignReportRepository extends DatabaseRepository {
       last_touch_value: number;
       cost: number;
     }>(sql`
-      WITH won AS (
-        SELECT ${deals.id} AS deal_id, ${deals.contactId} AS contact_id,
-               ${deals.value} AS value, ${deals.wonAt} AS won_at
-        FROM ${deals}
-        WHERE ${deals.workspaceId} = ${workspaceId}
-          AND ${deals.status} = 'won'
-          AND ${deals.archivedAt} IS NULL
-          AND ${deals.currency} = ${currency}
-          AND ${deals.contactId} IS NOT NULL
-          AND ${deals.wonAt} >= ${range.fromTimestamp}
-          AND ${deals.wonAt} < ${range.toExclusiveTimestamp}
-      ),
+      WITH won AS (${wonDeals(workspaceId, range, currency)}),
       deal_touch AS (
         SELECT w.deal_id, w.value, t.project_id, t.occurred_at,
                ROW_NUMBER() OVER (PARTITION BY w.deal_id ORDER BY t.occurred_at ASC, t.id ASC) AS first_rank,
@@ -208,5 +210,27 @@ export class CampaignReportRepository extends DatabaseRepository {
       lastTouchValue: Number(row.last_touch_value) || 0,
       cost: Number(row.cost) || 0,
     }));
+  }
+
+  /** Won deals any active campaign touched. Campaign rows share deals, so they do not add up to this. */
+  public async influencedDealCount(
+    workspaceId: string,
+    range: ReportDateRange,
+    currency: string,
+  ): Promise<number> {
+    const row = await this.database.orm.get<{ count: number }>(sql`
+      WITH won AS (${wonDeals(workspaceId, range, currency)})
+      SELECT COUNT(DISTINCT won.deal_id) AS count
+      FROM won
+      JOIN ${campaignTouches} t
+        ON t.workspace_id = ${workspaceId}
+       AND t.contact_id = won.contact_id
+       AND t.occurred_at <= won.won_at
+      JOIN ${projects}
+        ON ${projects.workspaceId} = ${workspaceId}
+       AND ${projects.id} = t.project_id
+       AND ${projects.archivedAt} IS NULL
+    `);
+    return Number(row?.count) || 0;
   }
 }

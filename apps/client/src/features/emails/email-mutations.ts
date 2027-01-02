@@ -5,7 +5,11 @@ import { orpcQuery } from "@/lib/orpc";
 import { invalidateQueryRoots } from "@/lib/query-invalidation";
 
 export function invalidateEmailTemplateQueries(queryClient: QueryClient): Promise<void> {
-  return invalidateQueryRoots(queryClient, orpcQuery.emails.listTemplates.key());
+  return invalidateQueryRoots(
+    queryClient,
+    orpcQuery.emails.listTemplates.key(),
+    orpcQuery.emails.listTemplateOptions.key(),
+  );
 }
 
 export function invalidateEmailVariableQueries(queryClient: QueryClient): Promise<void> {

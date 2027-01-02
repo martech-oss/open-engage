@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -122,18 +122,10 @@ export function FormFieldBuilder({
               </label>
             </div>
             {field.type === "select" ? (
-              <Input
-                aria-label={`カスタム項目${index + 1}の選択肢`}
-                value={(field.options ?? []).join(", ")}
-                onChange={(event) =>
-                  update(index, {
-                    options: event.currentTarget.value
-                      .split(",")
-                      .map((option) => option.trim())
-                      .filter(Boolean),
-                  })
-                }
-                placeholder="1〜10名, 11〜50名, 51名以上"
+              <OptionsInput
+                label={`カスタム項目${index + 1}の選択肢`}
+                options={field.options ?? []}
+                onChange={(options) => update(index, { options })}
               />
             ) : null}
             {(["visibleWhen", "requiredWhen"] as const).map((kind) => (
@@ -210,5 +202,41 @@ export function FormFieldBuilder({
         </Button>
       </div>
     </Field>
+  );
+}
+
+function parseOptions(text: string): string[] {
+  return text
+    .split(",")
+    .map((option) => option.trim())
+    .filter(Boolean);
+}
+
+/** Keeps the text as typed: rebuilding it from the options would eat each new comma. */
+function OptionsInput({
+  label,
+  options,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  onChange: (options: string[]) => void;
+}): ReactNode {
+  const joined = options.join(", ");
+  const [text, setText] = useState(joined);
+  return (
+    <Input
+      aria-label={label}
+      // Rows are keyed by position, so the text may belong to a removed row.
+      value={parseOptions(text).join(", ") === joined ? text : joined}
+      onChange={(event) => {
+        setText(event.currentTarget.value);
+        onChange(parseOptions(event.currentTarget.value));
+      }}
+      placeholder="1〜10名, 11〜50名, 51名以上"
+      pattern=".*[^,\s].*"
+      title="選択肢を1件以上入力してください"
+      required
+    />
   );
 }

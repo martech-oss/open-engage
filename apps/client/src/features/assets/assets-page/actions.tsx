@@ -54,6 +54,10 @@ export function AssetActions({
           >
             <Replace />
           </Button>
+        </>
+      ) : null}
+      {canDelete ? (
+        <>
           {asset.archivedAt ? (
             <Button
               size="sm"
@@ -70,10 +74,8 @@ export function AssetActions({
               onConfirm={() => handlers.onArchive(asset)}
             />
           )}
+          <AssetDeleteConfirm name={asset.name} onConfirm={() => handlers.onDelete(asset)} />
         </>
-      ) : null}
-      {canDelete ? (
-        <AssetDeleteConfirm name={asset.name} onConfirm={() => handlers.onDelete(asset)} />
       ) : null}
     </div>
   );

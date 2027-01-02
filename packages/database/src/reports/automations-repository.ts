@@ -20,7 +20,8 @@ export class AutomationsReportsRepository extends ReportsBatchRepository {
             WHEN ${automationEnrollments.enteredAt} >= ${range.fromTimestamp} AND ${automationEnrollments.enteredAt} < ${range.toExclusiveTimestamp} THEN ${automationEnrollments.id}
           END) AS entries,
           COUNT(DISTINCT CASE
-            WHEN ${automationEnrollments.completedAt} >= ${range.fromTimestamp} AND ${automationEnrollments.completedAt} < ${range.toExclusiveTimestamp} THEN ${automationEnrollments.id}
+            WHEN ${automationEnrollments.status} = 'completed'
+              AND ${automationEnrollments.completedAt} >= ${range.fromTimestamp} AND ${automationEnrollments.completedAt} < ${range.toExclusiveTimestamp} THEN ${automationEnrollments.id}
           END) AS completions,
           COUNT(DISTINCT CASE
             WHEN ${automationEnrollments.status} = 'active' THEN ${automationEnrollments.id}
@@ -67,6 +68,7 @@ export class AutomationsReportsRepository extends ReportsBatchRepository {
             ON ${automationEnrollments.completedAt} >= report_days.from_timestamp
               AND ${automationEnrollments.completedAt} < report_days.to_exclusive_timestamp
           WHERE ${automationEnrollments.workspaceId} = ${workspaceId}
+            AND ${automationEnrollments.status} = 'completed'
         )
         SELECT day, SUM(entries) AS entries, SUM(completions) AS completions
         FROM activity

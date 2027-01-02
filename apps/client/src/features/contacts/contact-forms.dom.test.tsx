@@ -18,6 +18,14 @@ vi.mock("@/features/contacts/contact-api", () => ({
 
 vi.mock("@/features/companies/company-api", () => ({
   invalidateCompanyQueries: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  companiesQueryOptions: (query: string) => ({
+    queryKey: ["companies", query],
+    queryFn: async () => [{ id: "company-1", name: "Acme" }],
+  }),
+  companyQueryOptions: (id: string) => ({
+    queryKey: ["company", id],
+    queryFn: async () => ({ id, name: "Acme" }),
+  }),
 }));
 
 vi.mock("@/features/segments/segment-api", () => ({
@@ -58,7 +66,7 @@ describe("ContactCreateForm", () => {
               evaluationError: null,
             },
           ],
-          companies: [{ id: "company-1", name: "Acme", domain: null, contactCount: 0 }],
+          companies: [],
           stages: [],
         }}
         onSaved={onSaved}
@@ -66,6 +74,7 @@ describe("ContactCreateForm", () => {
     );
 
     await user.type(screen.getByLabelText("メールアドレス"), "atomic@example.com");
+    await screen.findByRole("option", { name: "Acme" });
     await user.selectOptions(screen.getByLabelText("会社"), "company-1");
     await user.selectOptions(screen.getByLabelText("タグ"), "tag-1");
     await user.selectOptions(screen.getByLabelText("リスト"), "segment-1");

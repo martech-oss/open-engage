@@ -8,6 +8,7 @@ import { processContactExport, processContactImport } from "../contacts/worker";
 import { type RuntimeEnv } from "../env";
 import { processCloudflareEmailEvent } from "../messaging/cloudflare-events";
 import { processDelivery } from "../messaging/delivery-worker";
+import { EmailSetupCache } from "../messaging/email-setup-cache";
 import { logError } from "../observability";
 import { persistDeadLetter } from "../platform/maintenance-worker";
 import {
@@ -32,6 +33,7 @@ type JobsQueueHandlerMap = {
   [Kind in JobsQueueMessage["kind"]]: (
     message: Extract<JobsQueueMessage, { kind: Kind }>,
     env: RuntimeEnv,
+    emailSetup: EmailSetupCache,
   ) => Promise<void>;
 };
 
@@ -66,11 +68,11 @@ export const jobsQueueHandlers = {
   visitor_history: async (message, env) => {
     await processVisitorHistory(env, message.workspaceId, message.visitorId);
   },
-  automation_job: async (message, env) => {
+  automation_job: async (message, env, emailSetup) => {
     await processAutomationJob(
       message.jobId,
       message.leaseId,
-      createAutomationExecutionDependencies(env),
+      createAutomationExecutionDependencies(env, emailSetup),
     );
   },
   contact_event: async (message, env) => {
@@ -103,6 +105,7 @@ export { scheduled } from "./scheduled-tasks";
 
 export async function queue(batch: MessageBatch<unknown>, env: RuntimeEnv): Promise<void> {
   const programImport = isQueue(batch.queue, "program-member-import");
+  const emailSetup = new EmailSetupCache(env);
   await runBounded(batch.messages, programImport ? 1 : 5, async (message) => {
     if (isQueue(batch.queue, "dead-letter")) {
       await persistDeadLetter(batch.queue, message.body, message.attempts, env);
@@ -118,7 +121,7 @@ export async function queue(batch: MessageBatch<unknown>, env: RuntimeEnv): Prom
       } else if (isQueue(batch.queue, "jobs")) {
         const parsed = jobsQueueMessageSchema.safeParse(message.body);
         if (!parsed.success) throw new PermanentChannelError("Invalid jobs queue message");
-        await dispatchJobsQueueMessage(parsed.data, env);
+        await dispatchJobsQueueMessage(parsed.data, env, emailSetup);
       } else if (isQueue(batch.queue, "delivery")) {
         const parsed = deliveryQueueMessageSchema.safeParse(message.body);
         if (!parsed.success) throw new PermanentChannelError("Invalid delivery queue message");
@@ -145,8 +148,12 @@ export async function queue(batch: MessageBatch<unknown>, env: RuntimeEnv): Prom
   });
 }
 
-async function dispatchJobsQueueMessage(message: JobsQueueMessage, env: RuntimeEnv): Promise<void> {
-  await jobsQueueHandlers[message.kind](message as never, env);
+async function dispatchJobsQueueMessage(
+  message: JobsQueueMessage,
+  env: RuntimeEnv,
+  emailSetup: EmailSetupCache,
+): Promise<void> {
+  await jobsQueueHandlers[message.kind](message as never, env, emailSetup);
 }
 
 async function runBounded<T>(

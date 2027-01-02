@@ -13,7 +13,9 @@ export function membershipEventStatements(
   const prefix = `${uuidv7()}:`,
     workspaceId = input.workspaceId,
     orm = database.orm;
-  const generated = sql`e.workspace_id=${workspaceId} AND e.id>=${prefix} AND e.id<${prefix + "~"}`;
+  // The unary plus keeps SQLite on the primary key: without table statistics it
+  // would walk every event of the workspace to find this batch's few rows.
+  const generated = sql`+e.workspace_id=${workspaceId} AND e.id>=${prefix} AND e.id<${prefix + "~"}`;
   return {
     candidates: sql`SELECT e.contact_id AS id,e.type FROM contact_events e WHERE ${generated}`,
     statements: [

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm";
 
 import type { ContactExportFilter } from "@openengage/core/contacts";
 import { jsonRecordSchema } from "@openengage/core/shared";
@@ -288,6 +288,35 @@ export class DataJobWorkerRepository extends DatabaseRepository {
         updatedAt: input.now,
       })
       .where(liveExportLease(input.jobId, input.leaseId, input.now));
+    return changedExactlyOne(result);
+  }
+
+  /** Makes an unfinished export claimable again; a live lease keeps its worker. */
+  public async restartExport(workspaceId: string, jobId: string, now: string): Promise<boolean> {
+    const result = await this.database.orm
+      .update(importJobs)
+      .set({
+        status: "pending",
+        cursor: sql`json_remove(COALESCE(${importJobs.cursor}, '{}'), '$.leaseId', '$.leaseExpiresAt', '$.attempts', '$.error')`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(importJobs.workspaceId, workspaceId),
+          eq(importJobs.id, jobId),
+          eq(importJobs.kind, "contact_export"),
+          or(
+            inArray(importJobs.status, ["pending", "failed"]),
+            and(
+              eq(importJobs.status, "processing"),
+              or(
+                sql`json_extract(${importJobs.cursor}, '$.leaseId') IS NULL`,
+                sql`json_extract(${importJobs.cursor}, '$.leaseExpiresAt') <= ${now}`,
+              ),
+            ),
+          ),
+        ),
+      );
     return changedExactlyOne(result);
   }
 }

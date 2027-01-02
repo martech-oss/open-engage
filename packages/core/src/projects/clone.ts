@@ -57,6 +57,10 @@ export const projectClonePreviewSchema = z.object({
   sharedReferences: z.array(
     z.object({ kind: z.string(), id: z.string(), name: z.string(), slug: z.string().optional() }),
   ),
+  /** Linked resources the clone leaves out, and why. */
+  skippedResources: z.array(
+    z.object({ kind: z.string(), id: z.string(), name: z.string(), reason: z.string() }),
+  ),
   createdAt: z.string(),
 });
 export type ProjectClonePreview = z.infer<typeof projectClonePreviewSchema>;

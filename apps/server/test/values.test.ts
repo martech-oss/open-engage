@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { uuidv7 } from "@openengage/database/shared";
+
 import {
   isRecord,
   nullablePrimitiveString,
@@ -7,6 +9,7 @@ import {
   parseJsonRecord,
   parseJsonValue,
   primitiveString,
+  resourceSlug,
   stringOrNull,
 } from "../src/platform/values";
 
@@ -29,6 +32,12 @@ describe("value normalization", () => {
     expect(stringOrNull("  value  ")).toBe("value");
     expect(stringOrNull("   ")).toBeNull();
     expect(stringOrNull(42)).toBeNull();
+  });
+
+  it("gives names without Latin characters distinct slugs even when created together", () => {
+    const now = Date.now();
+    const slugs = ["見込み客", "既存顧客"].map((name) => resourceSlug(name, uuidv7(now)));
+    expect(new Set(slugs).size).toBe(2);
   });
 
   it("coerces aggregate values to numbers", () => {

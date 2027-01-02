@@ -1,6 +1,6 @@
-import { and, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, ne, sql, type SQL } from "drizzle-orm";
 
-import { nowIso } from "../shared/database-utils";
+import { inList, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts, contactTags, tags } from "./schema";
 
@@ -22,23 +22,29 @@ export class ContactTagRepository extends WorkspaceRepository {
     });
   }
 
+  /** Renames a tag. The slug never changes: segments and automations refer to it. */
   public async updateTag(input: {
     id: string;
     name: string;
-    slug: string;
     color: string;
   }): Promise<{ id: string; name: string; slug: string; color: string } | null> {
-    const existing = await this.database.orm
+    const [updated] = await this.database.orm
+      .update(tags)
+      .set({ name: input.name, color: input.color })
+      .where(and(this.inWorkspace(tags), eq(tags.id, input.id)))
+      .returning({ id: tags.id, name: tags.name, slug: tags.slug, color: tags.color });
+    return updated ?? null;
+  }
+
+  public async hasOtherTagNamed(name: string, id: string): Promise<boolean> {
+    const other = await this.database.orm
       .select({ id: tags.id })
       .from(tags)
-      .where(and(this.inWorkspace(tags), eq(tags.id, input.id)))
+      .where(
+        and(this.inWorkspace(tags), ne(tags.id, id), sql`lower(${tags.name}) = lower(${name})`),
+      )
       .get();
-    if (!existing) return null;
-    await this.database.orm
-      .update(tags)
-      .set({ name: input.name, slug: input.slug, color: input.color })
-      .where(and(this.inWorkspace(tags), eq(tags.id, input.id)));
-    return input;
+    return other !== undefined;
   }
 
   public async addContactTag(contactId: string, tagId: string): Promise<boolean> {
@@ -46,7 +52,7 @@ export class ContactTagRepository extends WorkspaceRepository {
   }
 
   public bulkAddContactTag(contactIds: string[], tagId: string): Promise<number> {
-    return this.insertTagMemberships(inArray(contacts.id, contactIds), tagId);
+    return this.insertTagMemberships(inList(contacts.id, contactIds), tagId);
   }
 
   public async removeContactTag(contactId: string, tagId: string): Promise<boolean> {
@@ -54,7 +60,7 @@ export class ContactTagRepository extends WorkspaceRepository {
   }
 
   public bulkRemoveContactTag(contactIds: string[], tagId: string): Promise<number> {
-    return this.deleteTagMemberships(inArray(contactTags.contactId, contactIds), tagId);
+    return this.deleteTagMemberships(inList(contactTags.contactId, contactIds), tagId);
   }
 
   /**

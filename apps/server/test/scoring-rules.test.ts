@@ -402,6 +402,26 @@ describe("scoring rules", () => {
     ]);
   });
 
+  it("keeps a category's rules scoring overall after the category is archived", async () => {
+    const local = await seed("archived-category-rule@example.com");
+    const category = await local.scoring.createCategory({ name: "Product", slug: "product" });
+    await local.scoring.createRule({
+      name: "Views",
+      eventType: "page_viewed",
+      matchType: "any",
+      matchValue: null,
+      points: 5,
+      enabled: true,
+      categoryId: category.id,
+      tagId: null,
+    });
+    await local.scoring.archiveCategory(category.id);
+
+    await emit(local, "page_viewed", "https://example.com/");
+
+    await expect(readContact(local.contactId)).resolves.toMatchObject({ score: 5 });
+  });
+
   it("does not execute a legacy rule that references an archived category", async () => {
     const local = await seed("tenant-safe-execution@example.com");
     const category = await local.scoring.createCategory({

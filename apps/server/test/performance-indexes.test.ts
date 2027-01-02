@@ -1,6 +1,9 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
+import { AutomationJobRepository } from "@openengage/database/automations";
+import { createDatabase } from "@openengage/database/client";
+
 describe("performance indexes", () => {
   it("migrates workspace-time indexes used by event and delivery scans", async () => {
     await expect(indexNames("contact_events")).resolves.toContain(
@@ -35,6 +38,32 @@ describe("performance indexes", () => {
     );
 
     expect(plan).toMatch(/USING INDEX deliveries_workspace_created_idx/i);
+  });
+
+  it("finds an enrollment's next job without reading every due job", async () => {
+    let sql = "";
+    const recording = new Proxy(env.DB, {
+      get(target, property) {
+        if (property === "prepare")
+          return (query: string) => {
+            sql = query;
+            return target.prepare(query);
+          };
+        const value = Reflect.get(target, property) as unknown;
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    await new AutomationJobRepository(createDatabase(recording)).claimEnrollmentJobs(
+      { workspaceId: "workspace", enrollmentId: "enrollment" },
+      "2026-08-26T00:00:00.000Z",
+      "2026-08-26T00:05:00.000Z",
+    );
+    const plan = await queryPlan(
+      sql,
+      Array.from({ length: sql.split("?").length - 1 }, () => "1"),
+    );
+    expect(plan).toMatch(/automation_jobs_workspace_enrollment_idx/);
+    expect(plan).not.toMatch(/automation_jobs_due_claim_idx|SCAN automation_jobs/);
   });
 });
 

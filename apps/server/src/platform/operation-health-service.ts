@@ -1,4 +1,8 @@
-import { automationDefinitionSchema, latestAutomationSlot } from "@openengage/core/automations";
+import {
+  automationDefinitionSchema,
+  automationScheduleStart,
+  latestAutomationSlot,
+} from "@openengage/core/automations";
 import type { OpenEngageDatabase } from "@openengage/database/client";
 import { OperationHealthRepository } from "@openengage/database/platform";
 
@@ -15,7 +19,7 @@ export async function operationHealth(
     if (source?.config.source !== "batch") continue;
     const slot = latestAutomationSlot(
       source.config.schedule,
-      new Date(automation.lastSlot ?? automation.publishedAt ?? now.toISOString()),
+      automationScheduleStart(automation.lastSlot, automation.publishedAt, now),
       now,
       graph.timezone,
     );

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandCheck } from "../command-runner";
 
 const mocks = vi.hoisted(() => ({
-  readFile: vi.fn<() => Promise<string>>(),
+  readFile: vi.fn<(path: string) => Promise<string>>(),
   note: vi.fn<(...args: unknown[]) => void>(),
   outro: vi.fn<(...args: unknown[]) => void>(),
   check: vi.fn<(name: string) => Promise<CommandCheck>>(),
@@ -121,5 +121,29 @@ describe("doctor production authentication check", () => {
     expect(mocks.outputIncludes).not.toHaveBeenCalled();
     expect(mocks.inspect).not.toHaveBeenCalled();
     expect(mocks.outro).not.toHaveBeenCalled();
+  });
+});
+
+describe("doctor APP_URL check", () => {
+  function readConfigs(clientUrl: string) {
+    mocks.readFile.mockImplementation(async (path) =>
+      path.includes("apps/client")
+        ? `{"vars": {"APP_URL": "${clientUrl}"}}`
+        : serverConfig('"ENVIRONMENT": "production", "APP_URL": "https://ma.acme.example"'),
+    );
+  }
+
+  it("rejects a client that still points at the local address", async () => {
+    readConfigs("http://localhost:5173");
+    await expect(runDoctorCommand()).rejects.toThrow("Doctor found configuration problems");
+    expect(mocks.note).toHaveBeenCalledWith(
+      expect.stringContaining("APP_URL: set vars.APP_URL in apps/client/wrangler.jsonc"),
+      "Doctor report",
+    );
+  });
+
+  it("accepts matching addresses", async () => {
+    readConfigs("https://ma.acme.example");
+    await expect(runDoctorCommand()).resolves.toBeUndefined();
   });
 });

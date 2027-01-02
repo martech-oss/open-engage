@@ -25,7 +25,10 @@ export type DataTableProps<T> = {
   rows: T[];
   rowKey: (row: T) => string;
   caption: string;
+  /** No rows yet: shows skeleton rows. */
   loading?: boolean;
+  /** The rows belong to the previous page or filter: dims them and blocks their actions. */
+  stale?: boolean;
   skeletonRowCount?: number;
   emptyTitle: string;
   emptyDescription?: string;

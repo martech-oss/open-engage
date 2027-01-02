@@ -16,11 +16,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FieldGroup } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { emailTemplateOptionsQueryOptions } from "@/features/emails/email-api";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceTime } from "@/lib/workspace-time";
 
-import { automationsQueryOptions, useCreateAutomation } from "./automation-api";
+import {
+  automationsQueryOptions,
+  templateOptionsQueryOptions,
+  useCreateAutomation,
+} from "./automation-api";
 import { AutomationMonitoringTable } from "./automation-monitoring-table";
 import {
   createBlankAutomation,
@@ -43,7 +46,7 @@ export function AutomationsPage(): ReactNode {
   const navigate = useNavigate();
   const search = listRoute.useSearch();
   const { data: automations } = useSuspenseQuery(automationsQueryOptions());
-  const { data: allTemplates } = useSuspenseQuery(emailTemplateOptionsQueryOptions());
+  const { data: allTemplates } = useSuspenseQuery(templateOptionsQueryOptions());
   const templates = useMemo(
     () => allTemplates.filter((template) => template.sendable),
     [allTemplates],

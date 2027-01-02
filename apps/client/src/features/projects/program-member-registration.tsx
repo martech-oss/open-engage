@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { ErrorAlert, FormInput, FormTextarea, LoadingButton } from "@/components/app-ui";
 import { contactSearchDefaults, contactsQueryOptions } from "@/features/contacts/contact-api";
+import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { getErrorMessage } from "@/lib/errors";
 import type { ProjectProgram } from "@openengage/core/projects";
 
@@ -20,7 +21,9 @@ export function ProgramMemberRegistration({
   id: string;
   program: ProjectProgram;
 }) {
+  const [contactDraft, setContactDraft] = useState("");
   const [contactQuery, setContactQuery] = useState("");
+  useDebouncedSearch({ value: contactDraft.trim(), onCommit: setContactQuery });
   const [contactId, setContactId] = useState("");
   const [statusId, setStatusId] = useState(program.publishedDefinition?.initialStatusId ?? "");
   const [csv, setCsv] = useState("");
@@ -79,8 +82,8 @@ export function ProgramMemberRegistration({
             <FormInput
               name="contact-search"
               label="既存コンタクトを検索"
-              value={contactQuery}
-              onChange={(e) => setContactQuery(e.target.value)}
+              value={contactDraft}
+              onChange={(e) => setContactDraft(e.target.value)}
               placeholder="名前またはメールアドレス"
             />
             <ProgramSelect

@@ -1,16 +1,18 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import {
   emailDocumentV2Schema,
+  emailTemplateOptionSchema,
   emailTemplateSchema,
   messageVariableSchema,
   type EmailDocumentV2,
   type EmailPurpose,
   type EmailTemplate,
+  type EmailTemplateOption,
   type MessageVariable,
 } from "@openengage/core/messaging";
 
-import { changedExactlyOne, nowIso } from "../shared/database-utils";
+import { changedExactlyOne, inList, nowIso } from "../shared/database-utils";
 import { defineJsonCodec } from "../shared/json-codec";
 import { UNPAGINATED_LIST_LIMIT } from "../shared/pagination";
 import { WorkspaceRepository } from "../shared/repository-base";
@@ -24,8 +26,6 @@ const emailTemplateSelection = {
   draftSubject: emailTemplates.draftSubject,
   draftContent: emailTemplates.draftContent,
   draftRevision: emailTemplates.draftRevision,
-  publishedSubject: emailTemplates.publishedSubject,
-  publishedContent: emailTemplates.publishedContent,
   publishedRevision: emailTemplates.publishedRevision,
   publishedAt: emailTemplates.publishedAt,
   archivedAt: emailTemplates.archivedAt,
@@ -34,6 +34,14 @@ const emailTemplateSelection = {
 };
 
 const draftContentCodec = defineJsonCodec(emailDocumentV2Schema, "email_templates.draft_content");
+function isSendableTemplate(row: {
+  purpose: string;
+  publishedRevision: number | null;
+  archivedAt: string | null;
+}): boolean {
+  return row.purpose === "transactional" && row.publishedRevision !== null && !row.archivedAt;
+}
+
 function toEmailTemplate(row: {
   id: string;
   name: string;
@@ -60,7 +68,7 @@ function toEmailTemplate(row: {
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    sendable: row.purpose === "transactional" && row.publishedRevision !== null && !row.archivedAt,
+    sendable: isSendableTemplate(row),
   });
 }
 
@@ -71,7 +79,7 @@ export class MessagingRepository extends WorkspaceRepository {
     const rows = await this.database.orm
       .select(emailTemplateSelection)
       .from(emailTemplates)
-      .where(and(this.inWorkspace(emailTemplates), inArray(emailTemplates.id, ids)));
+      .where(and(this.inWorkspace(emailTemplates), inList(emailTemplates.id, ids)));
     return rows.map(toEmailTemplate);
   }
 
@@ -97,6 +105,32 @@ export class MessagingRepository extends WorkspaceRepository {
       .orderBy(desc(emailTemplates.updatedAt))
       .limit(UNPAGINATED_LIST_LIMIT);
     return rows.map(toEmailTemplate);
+  }
+
+  /** The active templates for a picker, without reading any content. */
+  public async listEmailTemplateOptions(): Promise<EmailTemplateOption[]> {
+    const rows = await this.database.orm
+      .select({
+        id: emailTemplates.id,
+        name: emailTemplates.name,
+        purpose: emailTemplates.purpose,
+        draftSubject: emailTemplates.draftSubject,
+        publishedRevision: emailTemplates.publishedRevision,
+        archivedAt: emailTemplates.archivedAt,
+      })
+      .from(emailTemplates)
+      .where(and(this.inWorkspace(emailTemplates), isNull(emailTemplates.archivedAt)))
+      .orderBy(desc(emailTemplates.updatedAt))
+      .limit(UNPAGINATED_LIST_LIMIT);
+    return rows.map((row) =>
+      emailTemplateOptionSchema.parse({
+        id: row.id,
+        name: row.name,
+        purpose: row.purpose,
+        subject: row.draftSubject,
+        sendable: isSendableTemplate(row),
+      }),
+    );
   }
 
   public async createEmailTemplate(input: {

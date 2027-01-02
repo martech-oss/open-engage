@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   emailArchivedTemplatesQueryOptions,
-  emailTemplateOptionsQueryOptions,
+  emailTemplatesQueryOptions,
   type EmailTemplate,
   emailVariablesListQueryOptions,
   type MessageVariable,
@@ -26,38 +26,25 @@ import { VariableReference, VariableTable } from "./email-variable-tables";
 type EmailSection = "templates" | "variables" | "archive";
 
 export function EmailTemplatesPage(): ReactNode {
-  const templatesQuery = useSuspenseQuery(emailTemplateOptionsQueryOptions());
+  const templatesQuery = useSuspenseQuery(emailTemplatesQueryOptions());
   const variablesQuery = useSuspenseQuery(emailVariablesListQueryOptions());
   return (
     <EmailCenterPage
       view="templates"
       templates={templatesQuery.data}
       variables={variablesQuery.data}
-      loading={templatesQuery.isFetching}
     />
   );
 }
 
 export function EmailVariablesPage(): ReactNode {
   const variablesQuery = useSuspenseQuery(emailVariablesListQueryOptions());
-  return (
-    <EmailCenterPage
-      view="variables"
-      variables={variablesQuery.data}
-      loading={variablesQuery.isFetching}
-    />
-  );
+  return <EmailCenterPage view="variables" variables={variablesQuery.data} />;
 }
 
 export function EmailArchivePage(): ReactNode {
   const templatesQuery = useSuspenseQuery(emailArchivedTemplatesQueryOptions());
-  return (
-    <EmailCenterPage
-      view="archive"
-      archivedTemplates={templatesQuery.data}
-      loading={templatesQuery.isFetching}
-    />
-  );
+  return <EmailCenterPage view="archive" archivedTemplates={templatesQuery.data} />;
 }
 
 function EmailCenterPage({
@@ -65,13 +52,11 @@ function EmailCenterPage({
   templates = [],
   variables = [],
   archivedTemplates = [],
-  loading,
 }: {
   view: EmailSection;
   templates?: EmailTemplate[];
   variables?: MessageVariable[];
   archivedTemplates?: EmailTemplate[];
-  loading: boolean;
 }): ReactNode {
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [showVariableForm, setShowVariableForm] = useState(false);
@@ -130,7 +115,6 @@ function EmailCenterPage({
         <>
           <TemplateTable
             items={templates}
-            loading={loading}
             onEdit={(template) => {
               openTemplateForm(template, false);
             }}
@@ -144,7 +128,6 @@ function EmailCenterPage({
           <VariableReference variables={variables} />
           <VariableTable
             items={variables}
-            loading={loading}
             onEdit={(variable) => {
               setEditingVariable(variable);
               setShowVariableForm(true);
@@ -153,9 +136,7 @@ function EmailCenterPage({
         </>
       ) : null}
 
-      {view === "archive" ? (
-        <ArchivedResources templates={archivedTemplates} loading={loading} />
-      ) : null}
+      {view === "archive" ? <ArchivedResources templates={archivedTemplates} /> : null}
 
       <TemplateForm
         key={`${editingTemplate?.id ?? "new-template"}-${templateFormSession}`}

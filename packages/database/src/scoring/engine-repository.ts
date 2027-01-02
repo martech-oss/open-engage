@@ -1,21 +1,9 @@
-import {
-  inArray,
-  asc,
-  and,
-  eq,
-  exists,
-  isNotNull,
-  isNull,
-  ne,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { asc, and, eq, exists, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 
 import { nextContributionDecay, type GradingCriterion } from "@openengage/core/scoring";
 
 import { contactEvents, contactTags, contacts, tags } from "../contacts/schema";
-import { changedExactlyOne, runBatch } from "../shared/database-utils";
+import { changedExactlyOne, inList, runBatch } from "../shared/database-utils";
 import { DatabaseRepository } from "../shared/repository-base";
 import { uuidv7 } from "../shared/uuid";
 import { criterionSelection } from "./configuration-values";
@@ -244,7 +232,7 @@ export class ScoringEngineRepository extends DatabaseRepository {
     const result = await orm
       .select({ total: sql<number>`coalesce(sum(${scoreEvents.delta}),0)`.mapWith(Number) })
       .from(scoreEvents)
-      .where(inArray(scoreEvents.id, appliedIds))
+      .where(inList(scoreEvents.id, appliedIds))
       .get();
     return result?.total ?? 0;
   }

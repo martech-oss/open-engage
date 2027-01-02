@@ -151,8 +151,9 @@ export function contactPickerQueryOptions(query: string) {
   });
 }
 
+/** Filter options without companies, which are searched separately (see company-picker). */
 export function contactOptionsQueryOptions() {
-  return orpcQuery.contacts.options.queryOptions();
+  return orpcQuery.contacts.options.queryOptions({ input: { includeCompanies: false } });
 }
 
 export function invalidateContactsList(queryClient: QueryClient): Promise<void> {

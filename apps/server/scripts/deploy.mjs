@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { deployConfigProblems, deployTarget } from "./deploy-config.mjs";
+import { clientConfigProblems, deployConfigProblems, deployTarget } from "./deploy-config.mjs";
 
 // Checks the exact config and environment `wrangler deploy` will use, from the
 // same arguments, and only then hands those arguments to Wrangler.
@@ -17,6 +17,11 @@ const config = unstable_readConfig({
   ...(target.environment ? { env: target.environment } : {}),
 });
 const problems = deployConfigProblems(config.vars);
+// Only the default target says which client config belongs to this server.
+if (!target.config && !target.environment) {
+  const client = unstable_readConfig({ config: resolve(serverRoot, "../client/wrangler.jsonc") });
+  problems.push(...clientConfigProblems(config.vars, client.vars));
+}
 if (problems.length > 0) {
   console.error("Refusing to deploy the server Worker:");
   for (const problem of problems) console.error(`  - ${problem}`);

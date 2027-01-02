@@ -16,7 +16,7 @@ import {
   runtimeWithJobsQueue,
   seedAutomationJob,
 } from "./automation-recovery-test-support";
-import { queueDouble } from "./queue-double";
+import { queueDouble, recordingQueue } from "./queue-double";
 
 afterEach(() => vi.useRealTimers());
 
@@ -135,18 +135,23 @@ describe("decision node recovery", () => {
       .bind(seeded.enrollmentId, decision.id)
       .first<{ id: string; leaseId: string }>();
     if (!claimed) throw new Error("decision job was not claimed at its deadline");
+    const published: unknown[] = [];
     await processAutomationJob(
       claimed.id,
       claimed.leaseId,
-      createAutomationExecutionDependencies(runtimeWithJobsQueue(queueDouble())),
+      createAutomationExecutionDependencies(runtimeWithJobsQueue(recordingQueue(published))),
     );
 
     const next = await env.DB.prepare(
-      "SELECT node_id AS nodeId, status FROM automation_jobs WHERE enrollment_id = ? AND node_id = ?",
+      "SELECT id, lease_id AS leaseId, status FROM automation_jobs WHERE enrollment_id = ? AND node_id = ?",
     )
       .bind(seeded.enrollmentId, timeout.id)
-      .first<{ nodeId: string; status: string }>();
-    expect(next).toEqual({ nodeId: timeout.id, status: "pending" });
+      .first<{ id: string; leaseId: string; status: string }>();
+    // The next node goes to the queue at once instead of waiting for the cron.
+    expect(next?.status).toBe("leased");
+    expect(published).toEqual([
+      { kind: "automation_job", jobId: next?.id, leaseId: next?.leaseId },
+    ]);
   });
 
   it("stores indexed event and resource keys while a decision wait is parked", async () => {

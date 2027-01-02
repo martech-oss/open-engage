@@ -199,6 +199,24 @@ describe("Reporting", () => {
         completedAt,
         completedAt,
       ),
+      ...["failed", "cancelled"].map((status) =>
+        env.DB.prepare(
+          `INSERT INTO automation_enrollments
+           (id, workspace_id, automation_id, automation_version_id, contact_id, status,
+            entered_at, completed_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).bind(
+          uuidv7(),
+          workspaceId,
+          automationId,
+          automationVersionId,
+          contactId,
+          status,
+          at,
+          completedAt,
+          completedAt,
+        ),
+      ),
       env.DB.prepare(
         `INSERT INTO deliveries
          (id, workspace_id, contact_id, enrollment_id, channel, purpose, provider,
@@ -302,9 +320,9 @@ describe("Reporting", () => {
       category: "automations",
       summary: {
         automationCount: 1,
-        entries: 1,
+        entries: 3,
         completions: 1,
-        completionRate: 100,
+        completionRate: 33.33,
         openRate: 100,
         clickRate: 100,
       },

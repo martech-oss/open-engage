@@ -16,6 +16,14 @@ export function likeContains(column: SQLWrapper, query: string): SQL {
   return sql`${column} LIKE ${`%${escapeLike(query)}%`} ESCAPE '\\'`;
 }
 
+/**
+ * `column IN (...)` for a list whose length callers control. D1 rejects more
+ * than 100 bound values per statement, so the list is bound as one JSON value.
+ */
+export function inList(column: SQLWrapper, values: readonly string[]): SQL {
+  return sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(values)}))`;
+}
+
 /** D1/Drizzle may wrap SQLite failures; only recognised SQLite constraints are conflicts. */
 export function isConstraintError(error: unknown): boolean {
   return /SQLITE_CONSTRAINT|(?:UNIQUE|FOREIGN KEY|CHECK|NOT NULL) constraint failed/i.test(

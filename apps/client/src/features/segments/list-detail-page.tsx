@@ -183,7 +183,8 @@ export function ListDetailPage({ listId }: { listId: string }): ReactNode {
             rows={members}
             rowKey={(contact) => contact.id}
             caption={`${list.name}のメンバー`}
-            loading={membersQuery.isFetching}
+            loading={membersQuery.isPending}
+            stale={membersQuery.isPlaceholderData}
             emptyTitle="メンバーがいません"
             emptyDescription="このリストに入れる連絡先を追加してください。"
             emptyAction={

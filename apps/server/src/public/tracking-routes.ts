@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import * as z from "zod";
 
 import type { AppEnvironment } from "../env";
-import { recordContactEvent } from "../runtime/contact-event-service";
+import { acceptContactEvent } from "../runtime/contact-event-intake";
 import { originAllowed } from "../web/domain";
 import {
   measurementSource,
@@ -87,7 +87,7 @@ export function registerPublicTrackingRoutes(publicApp: Hono<AppEnvironment>): v
       : null;
     if (parsed.data.measurementToken && !measurement)
       return context.json({ data: { accepted: false } }, 202);
-    await recordContactEvent(database, {
+    await acceptContactEvent(context, database, {
       workspaceId: workspace.id,
       contactId,
       visitorId,
@@ -111,7 +111,6 @@ export function registerPublicTrackingRoutes(publicApp: Hono<AppEnvironment>): v
         ...measurement?.properties,
       },
       occurredAt: now,
-      queue: context.env.JOBS_QUEUE,
     });
     return context.json(
       {

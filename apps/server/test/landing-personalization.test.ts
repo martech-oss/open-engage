@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import { emptyLandingPageDocument } from "@openengage/core/web";
 import { createDatabase } from "@openengage/database/client";
+import { VariableRepository } from "@openengage/database/projects";
 
 import { selectLandingOptimization } from "../src/web/optimization-service";
 import { seedWorkspaceClient } from "./factory";
@@ -71,6 +72,8 @@ it("uses the first matching rule while keeping anonymous fallback and workspace 
     new Request(`http://localhost:8787/p/${slug}/personalization`),
   );
   expect(response.headers.get("cache-control")).toBe("private, no-store");
+  // Any script-src here would block the page's inline consent script.
+  expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
   const html = await response.text();
   expect(html).toContain("Saved fallback");
   expect(html).not.toContain("Priority audience");
@@ -177,4 +180,41 @@ it("permits one running experiment and preserves publication on a stale winner r
       expectedPublishedVersionId: second.versionId,
     }),
   ).resolves.toEqual({ ok: true });
+});
+
+it("fills dynamic content with the variables the page was published with", async () => {
+  const { client, workspaceId, slug } = await seedWorkspaceClient(env.DB);
+  await new VariableRepository(env.DB, { workspaceId }).save({
+    projectId: null,
+    key: "offer",
+    type: "string",
+    value: "20% <off>",
+    expectedRevision: 0,
+  });
+  const page = await client.website.createPage({
+    name: "Variables",
+    slug: "variables",
+    status: "published",
+    document: {
+      ...emptyLandingPageDocument(),
+      html: '<main><div data-oe-dynamic="intro"></div></main>',
+      dynamicSlots: [{ refId: "intro", fallbackHtml: "<p>Original</p>" }],
+    },
+  });
+  const content = (fallbackHtml: string) => ({
+    pageId: page.id,
+    slotId: "intro",
+    fallbackHtml,
+    rules: [],
+  });
+  await client.website.saveDynamicContent(content("<p>{{variables.offer}}</p>"));
+  const response = await exports.default.fetch(
+    new Request(`http://localhost:8787/p/${slug}/variables`),
+  );
+  const html = await response.text();
+  expect(html).toContain("<p>20% &#x3C;off></p>");
+  expect(html).not.toContain("{{variables.");
+  await expect(
+    client.website.saveDynamicContent(content("<p>{{variables.missing}}</p>")),
+  ).rejects.toThrow();
 });

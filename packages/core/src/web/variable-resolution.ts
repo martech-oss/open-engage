@@ -11,6 +11,7 @@ import { landingPageDocumentSchema, type LandingPageDocument } from "./landing-d
 // Each slot stops expanding at its schema limit instead of after building the text.
 const FORM_FIELD_LABEL_MAX_LENGTH = 191;
 const FORM_SUCCESS_MESSAGE_MAX_LENGTH = 500;
+const SLOT_HTML_MAX_LENGTH = 20_000;
 
 export function resolveFormVariables(
   definition: SignupFormDefinition,
@@ -74,7 +75,7 @@ export function resolveLandingVariables(
     images: document.images.map((image) => ({ ...image, alt: text(image.alt, 500) })),
     dynamicSlots: document.dynamicSlots.map((slot) => ({
       ...slot,
-      fallbackHtml: html(slot.fallbackHtml, 20_000),
+      fallbackHtml: html(slot.fallbackHtml, SLOT_HTML_MAX_LENGTH),
     })),
     forms: document.forms.map((form) => ({
       ...form,
@@ -117,7 +118,20 @@ export function landingVariableReferences(
 export function validateLandingVariablePlacement(document: LandingPageDocument): void {
   if (/\{\{\s*variables\./.test(document.css))
     throw new Error("CSS variable substitution is not supported");
-  for (const value of [document.html, ...document.dynamicSlots.map((slot) => slot.fallbackHtml)]) {
+  validateHtmlVariablePlacement([
+    document.html,
+    ...document.dynamicSlots.map((slot) => slot.fallbackHtml),
+  ]);
+}
+
+/** Resolves HTML saved for a dynamic slot by the same rules as the page it fills. */
+export function resolveDynamicContentHtml(html: string, snapshot: VariableSnapshot): string {
+  validateHtmlVariablePlacement([html]);
+  return resolveVariableText(html, snapshot, { html: true, maxLength: SLOT_HTML_MAX_LENGTH });
+}
+
+function validateHtmlVariablePlacement(values: string[]): void {
+  for (const value of values) {
     let inTag = false,
       quote: string | null = null;
     for (let index = 0; index < value.length; index++) {

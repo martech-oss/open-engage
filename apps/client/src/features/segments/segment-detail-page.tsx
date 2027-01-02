@@ -179,7 +179,8 @@ export function SegmentDetailPage({ segmentId }: { segmentId: string }): ReactNo
             rows={members}
             rowKey={(contact) => contact.id}
             caption={`${segment.name}のメンバー`}
-            loading={membersQuery.isFetching}
+            loading={membersQuery.isPending}
+            stale={membersQuery.isPlaceholderData}
             emptyTitle="メンバーがいません"
             emptyDescription="条件に一致する連絡先がまだありません。"
             emptyAction={

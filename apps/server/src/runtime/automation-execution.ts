@@ -17,12 +17,15 @@ import type {
 } from "../automations/execution-dependencies";
 import type { RuntimeEnv } from "../env";
 import { createEmailDelivery, createWebhookDelivery } from "../messaging/delivery-worker";
+import { EmailSetupCache } from "../messaging/email-setup-cache";
 import { mutateProjectMember } from "../projects/program-service";
 import { enqueueSegmentContactReconciliation } from "../segments/reconciliation-queue";
 import { recordContactEvent } from "./contact-event-service";
+import { dispatchEnrollmentJobs } from "./scheduler";
 
 export function createAutomationExecutionDependencies(
   env: RuntimeEnv,
+  emailSetup = new EmailSetupCache(env),
 ): AutomationWorkerDependencies {
   const database = createDatabase(env.DB);
   const clock = () => new Date();
@@ -59,7 +62,7 @@ export function createAutomationExecutionDependencies(
         );
       },
       createEmailDelivery: async (action, job, leaseId) => {
-        await createEmailDelivery(action, job, leaseId, env, database);
+        await createEmailDelivery(action, job, leaseId, env, database, emailSetup);
       },
       createWebhookDelivery: async (endpointId, job, leaseId) => {
         await createWebhookDelivery(endpointId, job, leaseId, env, database);
@@ -79,10 +82,21 @@ export function createAutomationExecutionDependencies(
       },
     },
   };
+  const jobs = new AutomationJobRepository(database);
+  const recovery = new AutomationJobRecoveryRepository(database);
   return {
-    jobs: new AutomationJobRepository(database),
-    recovery: new AutomationJobRecoveryRepository(database),
+    jobs,
+    recovery,
     clock,
+    dispatchNext: (job) =>
+      dispatchEnrollmentJobs(
+        {
+          claimEnrollmentJobs: (now, leaseUntil) => jobs.claimEnrollmentJobs(job, now, leaseUntil),
+          returnClaimsToPending: (claims, now) => recovery.returnClaimsToPending(claims, now),
+          queue: env.JOBS_QUEUE,
+        },
+        clock(),
+      ),
     nodes: {
       decisions: new AutomationDecisionRepository(database),
       contactConditions: contactActions,

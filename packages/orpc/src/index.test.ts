@@ -167,7 +167,7 @@ describe("v0.1 API contract", () => {
   });
 
   it("uses domain-prefixed REST paths", () => {
-    expect.assertions(30);
+    expect.assertions(32);
     expectRoute(contract.app.bootstrap, "GET", "/app/bootstrap");
     expectRoute(contract.dashboard.get, "GET", "/dashboard");
     expectRoute(contract.workspace.createApiKey, "POST", "/workspace/api-keys");
@@ -186,6 +186,8 @@ describe("v0.1 API contract", () => {
     expectRoute(contract.emails.listTemplates, "GET", "/emails/templates");
     expectRoute(contract.emails.listVariables, "GET", "/emails/variables");
     expectRoute(contract.emails.listSegmentOptions, "GET", "/emails/options/segments");
+    expectRoute(contract.emails.listTemplateOptions, "GET", "/emails/options/templates");
+    expectRoute(contract.website.listFormOptions, "GET", "/website/options/forms");
     expectRoute(contract.website.listForms, "GET", "/website/forms");
     expectRoute(contract.website.listPages, "GET", "/website/pages");
     expectRoute(contract.website.listMessages, "GET", "/website/messages");

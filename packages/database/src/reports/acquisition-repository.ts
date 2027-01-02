@@ -30,9 +30,7 @@ export class AcquisitionReportsRepository extends DatabaseRepository {
         SELECT e.id, e.type, e.occurred_at,
           CASE WHEN COALESCE(e.contact_id,b.contact_id) IS NOT NULL
             THEN 'c:'||COALESCE(e.contact_id,b.contact_id)
-            WHEN e.visitor_id IS NOT NULL THEN 'v:'||e.visitor_id ELSE 'e:'||e.id END AS person,
-          CASE WHEN json_valid(e.properties) THEN e.properties ELSE '{}' END AS properties,
-          e.resource_id
+            WHEN e.visitor_id IS NOT NULL THEN 'v:'||e.visitor_id ELSE 'e:'||e.id END AS person
         FROM contact_events e
         LEFT JOIN visitor_bindings b ON b.workspace_id=e.workspace_id AND b.visitor_id=e.visitor_id
         WHERE e.workspace_id=${workspaceId} AND e.type IN ('page_viewed','form_submitted')
@@ -45,18 +43,6 @@ export class AcquisitionReportsRepository extends DatabaseRepository {
         FROM form_submissions f
         LEFT JOIN visitor_bindings b ON b.workspace_id=f.workspace_id AND b.visitor_id=f.visitor_id
         WHERE f.workspace_id=${workspaceId} AND f.created_at<${range.toExclusiveTimestamp}
-      ), candidates AS (
-        SELECT id, occurred_at, person, 0 AS priority,
-          CASE WHEN json_type(properties,'$.source')='object' THEN json_extract(properties,'$.source')
-            ELSE json_object('url',COALESCE(json_extract(properties,'$.url'),resource_id),
-                             'referrer',json_extract(properties,'$.referrer')) END AS source
-        FROM events
-        UNION ALL SELECT id, occurred_at, person, 1, '{}' FROM forms
-      ), ranked AS (
-        SELECT *, ROW_NUMBER() OVER (PARTITION BY person ORDER BY occurred_at,priority,id) AS position
-        FROM candidates
-      ), first_sources AS (
-        SELECT person, occurred_at, source FROM ranked WHERE position=1
       ), activity AS (
         SELECT person, occurred_at AS attribution_at, 'page' AS kind, id, 0 AS value
         FROM events WHERE type='page_viewed' AND occurred_at>=${range.fromTimestamp}
@@ -70,9 +56,41 @@ export class AcquisitionReportsRepository extends DatabaseRepository {
         UNION ALL SELECT 'c:'||contact_id, created_at, 'won', id, value
         FROM deals WHERE workspace_id=${workspaceId} AND currency=${currency} AND archived_at IS NULL AND status='won'
           AND won_at>=${range.fromTimestamp} AND won_at<${range.toExclusiveTimestamp}
+      ), candidates AS (
+        SELECT id, occurred_at, person, 0 AS priority FROM events
+        UNION ALL SELECT id, occurred_at, person, 1 FROM forms
+      ), ranked AS (
+        -- Only people active in the period need their first touch.
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY person ORDER BY occurred_at,priority,id) AS position
+        FROM candidates WHERE person IN (SELECT person FROM activity)
+      ), first_touches AS (
+        -- Properties are read and parsed for first touches alone.
+        SELECT r.person, r.occurred_at, r.priority, e.resource_id,
+          CASE WHEN json_valid(e.properties) THEN e.properties ELSE '{}' END AS properties
+        FROM ranked r
+        LEFT JOIN contact_events e ON r.priority=0 AND e.id=r.id AND +e.workspace_id=${workspaceId}
+        WHERE r.position=1
+      ), first_sources AS (
+        SELECT person, occurred_at,
+          CASE WHEN priority=1 THEN '{}'
+            WHEN json_type(properties,'$.source')='object' THEN json_extract(properties,'$.source')
+            ELSE json_object('url',COALESCE(json_extract(properties,'$.url'),resource_id),
+                             'referrer',json_extract(properties,'$.referrer')) END AS source
+        FROM first_touches
+      ), journeys AS (
+        -- A window over each person instead of a join: these CTEs have no index, and SQLite
+        -- can pick a nested loop that compares every activity with every person.
+        SELECT person, attribution_at, kind, id, value,
+          MAX(touched_at) OVER (PARTITION BY person) AS touched_at,
+          MAX(source) OVER (PARTITION BY person) AS source
+        FROM (
+          SELECT person, attribution_at, kind, id, value, NULL AS touched_at, NULL AS source FROM activity
+          UNION ALL SELECT person, NULL, NULL, NULL, NULL, occurred_at, source FROM first_sources
+        )
       ), attributed AS (
-        SELECT a.*, COALESCE(s.source,'{}') AS source
-        FROM activity a LEFT JOIN first_sources s ON s.person=a.person AND s.occurred_at<=a.attribution_at
+        SELECT person, kind, id, value,
+          CASE WHEN touched_at<=attribution_at THEN source ELSE '{}' END AS source
+        FROM journeys WHERE kind IS NOT NULL
       )
       SELECT source,
         SUM(CASE WHEN kind='page' THEN 1 ELSE 0 END) AS pageViews,

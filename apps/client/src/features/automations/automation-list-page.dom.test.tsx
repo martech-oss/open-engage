@@ -64,11 +64,9 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("./automation-api", () => ({
   automationsQueryOptions: () => ({ kind: "automations" }),
+  templateOptionsQueryOptions: () => ({ kind: "templates" }),
   useCreateAutomation: () => ({ mutateAsync: doubles.create }),
   useSetAutomationStatus: () => ({ mutateAsync: doubles.setStatus, isPending: false }),
-}));
-vi.mock("@/features/emails/email-api", () => ({
-  emailTemplateOptionsQueryOptions: () => ({ kind: "templates" }),
 }));
 vi.mock("@/lib/workspace-time", () => ({
   useWorkspaceTime: () => ({ timeZone: "Asia/Tokyo" }),
@@ -97,7 +95,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 describe("automation monitoring list", () => {
-  it("restores combined search and status, and carries them into the editor link", () => {
+  it("restores combined search and status, and carries them into the editor link", async () => {
     doubles.search = { q: "welcome", status: "paused" };
     render(<AutomationsPage />);
     expect(screen.queryByRole("link", { name: "Welcome" })).toBeNull();
@@ -107,11 +105,15 @@ describe("automation monitoring list", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "フローを検索" }), {
       target: { value: "next" },
     });
-    expect(doubles.navigate).toHaveBeenCalledWith({
-      to: "/automations",
-      search: { q: "next", status: "paused" },
-      replace: true,
-    });
+    expect(screen.queryByRole("link", { name: "Follow up" })).toBeNull();
+    expect(doubles.navigate).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(doubles.navigate).toHaveBeenCalledWith({
+        to: "/automations",
+        search: { q: "next", status: "paused" },
+        replace: true,
+      }),
+    );
     expect(doubles.create).not.toHaveBeenCalled();
   });
   it("pauses and resumes the selected flow without navigating", async () => {

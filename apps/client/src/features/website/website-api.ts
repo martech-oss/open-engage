@@ -82,18 +82,21 @@ export function siteTrackingQueryOptions() {
 export function useCreateSignupForm() {
   return useInvalidatingMutation(orpcQuery.website.createForm.mutationOptions(), [
     orpcQuery.website.listForms.key(),
+    orpcQuery.website.listFormOptions.key(),
   ]);
 }
 
 export function useUpdateSignupForm() {
   return useInvalidatingMutation(orpcQuery.website.updateForm.mutationOptions(), [
     orpcQuery.website.listForms.key(),
+    orpcQuery.website.listFormOptions.key(),
   ]);
 }
 
 export function useArchiveSignupForm() {
   return useInvalidatingMutation(orpcQuery.website.archiveForm.mutationOptions(), [
     orpcQuery.website.listForms.key(),
+    orpcQuery.website.listFormOptions.key(),
   ]);
 }
 

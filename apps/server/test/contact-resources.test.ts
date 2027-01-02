@@ -65,6 +65,11 @@ describe("contact resources over oRPC", () => {
       title: "VP",
       isPrimary: true,
     });
+    // API clients still get companies by default; the app asks to leave them out.
+    expect((await client.contacts.options()).companies).toEqual([
+      expect.objectContaining({ id: account.id, contactCount: 1 }),
+    ]);
+    expect((await client.contacts.options({ includeCompanies: false })).companies).toEqual([]);
     await client.contacts.adjustScore({
       contactId: contact.id,
       delta: 5,
@@ -110,7 +115,7 @@ describe("contact resources over oRPC", () => {
     ).rejects.toMatchObject({ code: "TAG_CONFLICT", cause: { response: { status: 409 } } });
   });
 
-  it("updates a tag name and color", async () => {
+  it("renames a tag without changing the slug that filters reference", async () => {
     const client = await seedWorkspace();
     const tag = await client.contacts.createTag({ name: "VIP", color: "#0f766e" });
     const updated = await client.contacts.updateTag({
@@ -121,12 +126,12 @@ describe("contact resources over oRPC", () => {
     expect(updated).toEqual({
       id: tag.id,
       name: "Champion",
-      slug: "champion",
+      slug: "vip",
       color: "#7c3aed",
     });
     const options = await client.contacts.options();
     expect(options.tags).toEqual([
-      { id: tag.id, name: "Champion", slug: "champion", color: "#7c3aed", contactCount: 0 },
+      { id: tag.id, name: "Champion", slug: "vip", color: "#7c3aed", contactCount: 0 },
     ]);
   });
 

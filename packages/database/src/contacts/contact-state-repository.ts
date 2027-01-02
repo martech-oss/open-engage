@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { deliveries } from "../messaging/schema";
-import { nowIso } from "../shared/database-utils";
+import { inList, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts } from "./schema";
 
@@ -18,7 +18,7 @@ export class ContactStateRepository extends WorkspaceRepository {
         archivedAt: archived ? now : null,
         updatedAt: now,
       })
-      .where(and(this.inWorkspace(contacts), inArray(contacts.id, contactIds)));
+      .where(and(this.inWorkspace(contacts), inList(contacts.id, contactIds)));
     if (!archived) {
       const result = await contactsUpdate;
       return result.meta.changes;
@@ -31,7 +31,7 @@ export class ContactStateRepository extends WorkspaceRepository {
         .where(
           and(
             this.inWorkspace(deliveries),
-            inArray(deliveries.contactId, contactIds),
+            inList(deliveries.contactId, contactIds),
             eq(deliveries.channel, "email"),
           ),
         ),

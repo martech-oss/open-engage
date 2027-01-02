@@ -19,7 +19,6 @@ export function emailBrandProfileQueryOptions() {
   return orpcQuery.workspace.getEmailBrand.queryOptions();
 }
 
-/** The editor filters this list to published Transactional templates. */
-export function emailTemplateOptionsQueryOptions() {
+export function emailTemplatesQueryOptions() {
   return orpcQuery.emails.listTemplates.queryOptions({ input: { archived: false } });
 }

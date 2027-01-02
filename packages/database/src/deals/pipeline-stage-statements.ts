@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { type DealPipelineUpdate } from "@openengage/core/deals";
 
@@ -24,14 +24,13 @@ export class PipelineStageStatementsRepository extends WorkspaceRepository {
       .all();
   }
 
+  /** Archived deals count too: they keep their stage and can block its removal. */
   public async stagesHaveDeals(stageIds: string[]): Promise<boolean> {
     if (stageIds.length === 0) return false;
     const row = await this.database.orm
       .select({ id: deals.id })
       .from(deals)
-      .where(
-        and(this.inWorkspace(deals), inArray(deals.stageId, stageIds), isNull(deals.archivedAt)),
-      )
+      .where(and(this.inWorkspace(deals), inArray(deals.stageId, stageIds)))
       .limit(1)
       .get();
     return row !== undefined;

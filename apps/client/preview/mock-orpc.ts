@@ -39,11 +39,12 @@ function proxy(path: string[] = []): any {
       if (key === "mutationOptions")
         return (options: any = {}) => ({
           ...options,
+          mutationKey: path,
           mutationFn: async () => {
             throw new Error(previewWriteMessage);
           },
         });
-      if (key === "key") return () => path;
+      if (key === "key" || key === "mutationKey") return () => path;
       return proxy([...path, key]);
     },
     apply: (_target, _this, args) =>

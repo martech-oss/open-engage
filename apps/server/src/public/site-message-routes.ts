@@ -4,7 +4,7 @@ import * as z from "zod";
 import { VisitorMessageRepository } from "@openengage/database/web";
 
 import type { AppEnvironment } from "../env";
-import { processPendingPublicFormEvent } from "../runtime/contact-event-service";
+import { publishContactEvents } from "../runtime/contact-event-intake";
 import { originAllowed, pagePatternMatches } from "../web/domain";
 import { VisitorIdentityService } from "../web/visitor-identity-service";
 import { safeJson } from "./http";
@@ -102,7 +102,7 @@ export function registerPublicSiteMessageRoutes(publicApp: Hono<AppEnvironment>)
       messageId,
       type: parsed.data.type,
     });
-    await processPendingPublicFormEvent(database, eventId, context.env.JOBS_QUEUE);
+    publishContactEvents(context, [eventId], { workspaceId: workspace.id });
     return context.json({ data: { accepted: true } }, 202);
   });
 }

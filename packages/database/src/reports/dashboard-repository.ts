@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { automationEnrollments, automations } from "../automations/schema";
 import { contactEvents, contacts } from "../contacts/schema";
 import { deals, dealTasks } from "../deals/schema";
+import { activeDealTasks } from "../deals/task-scope";
 import { deliveries } from "../messaging/schema";
 import { projectBriefs, projects } from "../projects/schema";
 import { reportDaysCte, ReportsBatchRepository } from "./batch-repository";
@@ -94,7 +95,7 @@ export class DashboardReportsRepository extends ReportsBatchRepository {
           COUNT(CASE WHEN ${dealTasks.status} = 'open' AND ${dealTasks.dueAt} < ${asOf} THEN 1 END) AS overdue_tasks,
           COUNT(CASE WHEN ${dealTasks.completedAt} >= ${totals.fromTimestamp}
             AND ${dealTasks.completedAt} < ${totals.toExclusiveTimestamp} THEN 1 END) AS completed_tasks
-        FROM ${dealTasks} WHERE ${dealTasks.workspaceId} = ${workspaceId}`,
+        ${activeDealTasks(workspaceId)}`,
       sql`SELECT ${contactEvents.type}, ${contactEvents.occurredAt}, ${contactEvents.contactId}, ${contactEvents.properties}
         FROM ${contactEvents} WHERE ${contactEvents.workspaceId} = ${workspaceId}
         ORDER BY ${contactEvents.occurredAt} DESC LIMIT 20`,

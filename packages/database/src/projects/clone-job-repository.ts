@@ -48,7 +48,11 @@ export class ProjectCloneJobRepository extends WorkspaceRepository {
         createdByUserId: userId,
         options: JSON.stringify(capture.options),
         sharedReferences: JSON.stringify(capture.sharedReferences),
-        referenceMap: JSON.stringify(capture.referenceMap),
+        // Kept beside the map: like it, the list is frozen with the preview.
+        referenceMap: JSON.stringify({
+          ...capture.referenceMap,
+          skippedResources: capture.skippedResources,
+        }),
         createdAt: now,
         updatedAt: now,
       }),

@@ -20,6 +20,16 @@ export const emailTemplateSchema = z.object({
 });
 export type EmailTemplate = z.infer<typeof emailTemplateSchema>;
 
+/** What a template picker shows; the content stays out of it. */
+export const emailTemplateOptionSchema = emailTemplateSchema.pick({
+  id: true,
+  name: true,
+  purpose: true,
+  subject: true,
+  sendable: true,
+});
+export type EmailTemplateOption = z.infer<typeof emailTemplateOptionSchema>;
+
 export const emailTemplateWriteSchema = z.object({
   name: z.string().trim().min(1).max(191),
   purpose: emailPurposeSchema,

@@ -14,6 +14,7 @@ import {
   landingPageSchema,
   landingPageWriteSchema,
   signupFormCreateSchema,
+  signupFormOptionSchema,
   signupFormSchema,
   signupFormWriteSchema,
   siteMessageSchema,
@@ -36,6 +37,9 @@ const redirectNotFound = notFound("REDIRECT_NOT_FOUND", "リンクが見つか�
 const redirectSlugTaken = {
   REDIRECT_SLUG_TAKEN: { message: "同じスラッグのリンクが既に存在します" },
 } as const;
+const invalidDomain = {
+  INVALID_DOMAIN: { message: "有効なドメインを入力してください" },
+};
 const turnstileNotConfigured = {
   TURNSTILE_NOT_CONFIGURED: {
     message: "Turnstileを有効にするにはサイトキーとシークレットが必要です",
@@ -126,11 +130,17 @@ export const websiteContract = {
     .meta(openapi({ method: "GET", path: "/website/forms" }))
     .errors(workspaceErrors)
     .output(z.array(signupFormSchema)),
+  // A distinct path, so it never collides with /website/forms/{id}.
+  listFormOptions: oc
+    .meta(openapi({ method: "GET", path: "/website/options/forms" }))
+    .errors(workspaceErrors)
+    .output(z.array(signupFormOptionSchema)),
   createForm: oc
     .meta(openapi({ method: "POST", path: "/website/forms", successStatus: 201 }))
     .errors({
       ...authedErrors,
       ...turnstileNotConfigured,
+      ...invalidDomain,
       FORM_VARIABLE_INVALID: {
         message: "変数のProject、型、値、参照を確認してください",
       },
@@ -143,6 +153,7 @@ export const websiteContract = {
     .errors({
       ...notFound("FORM_NOT_FOUND", "フォームが見つかりません"),
       ...turnstileNotConfigured,
+      ...invalidDomain,
       FORM_VARIABLE_INVALID: {
         message: "変数のProject、型、値、参照を確認してください",
       },
@@ -237,7 +248,7 @@ export const websiteContract = {
     .meta(openapi({ method: "PUT", path: "/website/tracking" }))
     .errors({
       ...authedErrors,
-      INVALID_DOMAIN: { message: "有効なドメインを入力してください" },
+      ...invalidDomain,
       TRACKING_DOMAIN_REQUIRED: {
         message: "トラッキングを有効にするには許可ドメインが必要です",
       },

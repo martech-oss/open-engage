@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DataTable } from "@/components/data-table";
 
@@ -7,6 +7,8 @@ import { customRedirectColumns } from "./custom-redirects-view";
 import { landingPageColumns } from "./landing-pages-view";
 import { signupFormColumns } from "./signup-forms-view";
 import type { CustomRedirect, LandingPage, SignupForm } from "./website-api";
+
+vi.mock("@/lib/app-bootstrap", () => ({ useWorkspaceCapability: () => true }));
 
 const noop = () => undefined;
 const archive = async () => undefined;

@@ -101,6 +101,18 @@ export function ProjectCloneDialog({
               </tbody>
             </table>
           </div>
+          {controller.job.skippedResources.length > 0 && (
+            <div>
+              <h3 className="font-medium">複製しないリソース</h3>
+              <ul className="list-disc pl-5 text-sm">
+                {controller.job.skippedResources.map((resource) => (
+                  <li key={`${resource.kind}:${resource.id}`}>
+                    {resource.name}（{resource.reason}）
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {controller.job.sharedReferences.length > 0 && (
             <div>
               <h3 className="font-medium">共有する参照先</h3>

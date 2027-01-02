@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 
 import { useUrlSearchDraft } from "@/hooks/use-url-search-draft";
@@ -16,7 +16,9 @@ import { companyListColumns } from "./company-columns";
 export function useCompaniesListController(urlQuery: string) {
   const { formatDate } = useWorkspaceFormatters();
   const navigate = useNavigate();
-  const { data: companies } = useSuspenseQuery(companiesQueryOptions(urlQuery));
+  // The previous result stays on screen while the next one loads.
+  const shownQuery = useDeferredValue(urlQuery);
+  const { data: companies } = useSuspenseQuery(companiesQueryOptions(shownQuery));
   const { data: enrichmentCapability } = useSuspenseQuery(
     companyEnrichmentCapabilityQueryOptions(),
   );
@@ -38,6 +40,7 @@ export function useCompaniesListController(urlQuery: string) {
   }
 
   return {
+    stale: shownQuery !== urlQuery,
     companies,
     columns: companyListColumns(formatDate),
     enrichmentEnabled: enrichmentCapability.enabled,

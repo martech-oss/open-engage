@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   ErrorAlert,
@@ -12,6 +12,7 @@ import {
 import { AppDialog } from "@/components/app-ui/dialogs";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
+import { useUrlSearchDraft } from "@/hooks/use-url-search-draft";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
 
@@ -23,20 +24,25 @@ export function ProjectsPage({
 }: {
   search: ProjectBriefSearch & { view: "projects" | "briefs"; q?: string | undefined };
 }) {
+  const navigate = useNavigate();
   const { data } = useSuspenseQuery(projectsQueryOptions());
-  const [query, setQuery] = useState(search.q ?? "");
-  useEffect(() => setQuery(search.q ?? ""), [search.q]);
+  // The list filters as you type; only the URL waits until typing stops.
+  const [query, setQuery] = useUrlSearchDraft({
+    value: search.q ?? "",
+    onCommit: (value) => {
+      void navigate({
+        to: "/projects",
+        search: { ...search, q: value || undefined },
+        replace: true,
+      });
+    },
+  });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const create = useCreateProject();
-  const navigate = useNavigate();
   const { formatDateTime } = useWorkspaceFormatters();
-  function updateQuery(value: string) {
-    setQuery(value);
-    void navigate({ to: "/projects", search: { ...search, q: value || undefined }, replace: true });
-  }
   async function save() {
     setError("");
     try {
@@ -116,7 +122,7 @@ export function ProjectsPage({
         label="施策を検索"
         placeholder="施策名・説明で検索"
         value={query}
-        onChange={(e) => updateQuery(e.target.value)}
+        onChange={(e) => setQuery(e.target.value)}
       />
       <DataTable
         columns={columns}
@@ -133,7 +139,7 @@ export function ProjectsPage({
         }
         emptyAction={
           query.trim() ? (
-            <Button variant="outline" onClick={() => updateQuery("")}>
+            <Button variant="outline" onClick={() => setQuery("")}>
               検索をクリア
             </Button>
           ) : undefined

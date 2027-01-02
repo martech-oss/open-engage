@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useWorkspaceCapability } from "@/lib/app-bootstrap";
 
 import type { ContactOptions } from "../contact-api";
 import type { BulkAction } from "../contact-bits";
@@ -29,10 +30,11 @@ export function ContactBulkActions({
   onResourceChange: (resourceId: string) => void;
   onApply: () => void;
 }): ReactNode {
+  const isAdmin = useWorkspaceCapability("manageWorkspace");
   if (count === 0) return null;
   return (
     <BulkActionBar count={count} onClear={onClear}>
-      {BULK_ACTIONS.map((item) => (
+      {BULK_ACTIONS.filter((item) => isAdmin || !item.adminOnly).map((item) => (
         <Button
           key={item.action}
           variant={activeAction === item.action ? "secondary" : "ghost"}

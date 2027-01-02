@@ -36,8 +36,11 @@ export class ResourceConflictError extends Error {
 export async function getContactOptions(
   database: OpenEngageDatabase,
   workspace: WorkspaceContext,
+  options: { includeCompanies: boolean },
 ): Promise<ContactOptions> {
-  const rows = await new ContactResourceQueryRepository(database, workspace).getContactOptionRows();
+  const rows = await new ContactResourceQueryRepository(database, workspace).getContactOptionRows(
+    options,
+  );
   return {
     tags: rows.tags,
     segments: rows.segments.map((row) => ({
@@ -133,18 +136,10 @@ export async function updateTag(
   workspace: WorkspaceContext,
   input: TagUpdate,
 ): Promise<{ id: string; name: string; slug: string; color: string } | null> {
-  const slug = resourceSlug(input.name, input.id);
-  try {
-    return await new ContactTagRepository(database, workspace).updateTag({
-      id: input.id,
-      slug,
-      name: input.name,
-      color: input.color,
-    });
-  } catch (error) {
-    if (!isUniqueConstraintError(error, TAG_SLUG_UNIQUE_COLUMNS)) throw error;
+  const repository = new ContactTagRepository(database, workspace);
+  if (await repository.hasOtherTagNamed(input.name, input.id))
     throw new ResourceConflictError("tag");
-  }
+  return repository.updateTag(input);
 }
 
 export function addContactTag(
@@ -261,7 +256,6 @@ export async function applyContactBulkAction(
     updated = await contactTag.bulkRemoveContactTag(contactIds, resourceId);
   } else if (input.action === "add_segment") {
     updated = await contactSegmentMembership.bulkAddContactSegment(contactIds, resourceId);
-    if (updated > 0) await updateSegmentMemberCount(database, workspace.workspaceId, resourceId);
   } else {
     updated = await contactSegmentMembership.bulkRemoveContactSegment(contactIds, resourceId);
     if (updated > 0) await updateSegmentMemberCount(database, workspace.workspaceId, resourceId);

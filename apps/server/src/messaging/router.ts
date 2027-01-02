@@ -29,6 +29,11 @@ export const listTemplatesProcedure = authed.emails.listTemplates.handler(({ con
   new MessagingRepository(context.database, context.workspace).listEmailTemplates(input.archived),
 );
 
+export const listTemplateOptionsProcedure = authed.emails.listTemplateOptions.handler(
+  ({ context }) =>
+    new MessagingRepository(context.database, context.workspace).listEmailTemplateOptions(),
+);
+
 export const generateTemplateProcedure = authed.emails.generateTemplate.handler(
   async ({ context, input, errors }) => {
     requireRole(context.workspace.role, "marketer", errors.FORBIDDEN);
@@ -211,6 +216,7 @@ export const updateTrackingSettingsProcedure = authed.emails.updateTrackingSetti
 
 export const messagingProcedures = {
   listTemplates: listTemplatesProcedure,
+  listTemplateOptions: listTemplateOptionsProcedure,
   generateTemplate: generateTemplateProcedure,
   generateImage: generateImageProcedure,
   createTemplate: createTemplateProcedure,

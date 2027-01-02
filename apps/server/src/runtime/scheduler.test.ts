@@ -124,4 +124,41 @@ describe("scheduled domain tasks", () => {
     expect(published).toHaveLength(100);
     expect(pending).toEqual(Array.from({ length: 20 }, (_, id) => String(100 + id)));
   });
+
+  it("shares one tick's budget so a busy workspace cannot starve the others", async () => {
+    const waiting = new Map([
+      ["busy", 5_000],
+      ["second", 30],
+      ["third", 1],
+    ]);
+    const claimed = new Map<string, number>();
+    const published: unknown[] = [];
+    await dispatchDueAutomationJobs(
+      {
+        recoverExpiredJobs: async () => {},
+        workspacesWithDueJobs: async () =>
+          [...waiting.keys()].map((workspaceId) => ({ workspaceId })),
+        claimDueJobs: async (_now, _leaseUntil, limit, workspaceId) => {
+          const count = Math.min(limit, waiting.get(workspaceId) ?? 0);
+          const before = claimed.get(workspaceId) ?? 0;
+          waiting.set(workspaceId, (waiting.get(workspaceId) ?? 0) - count);
+          claimed.set(workspaceId, before + count);
+          return Array.from({ length: count }, (_, index) => ({
+            id: `${workspaceId}-${before + index}`,
+            leaseId: "lease",
+          }));
+        },
+        returnClaimsToPending: async () => {},
+        queue: {
+          sendBatch: async (batch) => {
+            published.push(...batch);
+          },
+        },
+      },
+      new Date("2026-09-08T00:00:00Z"),
+    );
+    // The small workspaces are served in full; what they leave goes to the busy one.
+    expect(Object.fromEntries(claimed)).toEqual({ busy: 969, second: 30, third: 1 });
+    expect(published).toHaveLength(1_000);
+  });
 });

@@ -1,7 +1,9 @@
 import { and, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
 
+import { membershipEventStatements } from "../segments/membership-event-statements";
 import { segmentMemberships, segments } from "../segments/schema";
-import { nowIso } from "../shared/database-utils";
+import { memberCountExpression } from "../segments/support";
+import { inList, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts } from "./schema";
 
@@ -11,11 +13,34 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
     return (await this.insertSegmentMemberships(eq(contacts.id, contactId), segmentId)) > 0;
   }
 
-  public bulkAddContactSegment(contactIds: string[], segmentId: string): Promise<number> {
-    return this.insertSegmentMemberships(inArray(contacts.id, contactIds), segmentId);
+  /**
+   * Joins the contacts, records `segment_joined` for the new members and
+   * refreshes the member count in one batch. The cron delivers the events.
+   */
+  public async bulkAddContactSegment(contactIds: string[], segmentId: string): Promise<number> {
+    const now = nowIso();
+    const events = membershipEventStatements(this.database, {
+      workspaceId: this.context.workspaceId,
+      segmentId,
+      now,
+      candidates: sql`SELECT m.id, 'segment_joined' AS type FROM (${this.newMembers(
+        inList(contacts.id, contactIds),
+        segmentId,
+      )}) m`,
+    });
+    const [, , , inserted] = await this.database.orm.batch([
+      // The events decide who is new, so they are written before the members.
+      ...events.statements,
+      this.membershipInsert(events.candidates, segmentId, now),
+      this.database.orm
+        .update(segments)
+        .set({ memberCount: memberCountExpression(), updatedAt: now })
+        .where(and(this.inWorkspace(segments), eq(segments.id, segmentId))),
+    ]);
+    return inserted.meta.changes;
   }
 
-  /** Removes a manually added segment membership; dynamic memberships stay. */
+  /** Removes a contact from a static segment; dynamic memberships stay. */
   public async removeContactSegment(contactId: string, segmentId: string): Promise<boolean> {
     return (
       (await this.deleteSegmentMemberships(
@@ -27,7 +52,7 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
 
   public bulkRemoveContactSegment(contactIds: string[], segmentId: string): Promise<number> {
     return this.deleteSegmentMemberships(
-      inArray(segmentMemberships.contactId, contactIds),
+      inList(segmentMemberships.contactId, contactIds),
       segmentId,
     );
   }
@@ -38,37 +63,40 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
    * Returns the number of rows actually written.
    */
   public async insertSegmentMemberships(contactFilter: SQL, segmentId: string): Promise<number> {
-    const now = nowIso();
-    const result = await this.database.orm
-      .insert(segmentMemberships)
-      .select(
-        this.database.orm
-          .select({
-            workspaceId: contacts.workspaceId,
-            segmentId: segments.id,
-            contactId: contacts.id,
-            source: sql<string>`'static'`.as("source"),
-            joinedAt: sql<string>`${now}`.as("joined_at"),
-          })
-          .from(contacts)
-          .innerJoin(segments, eq(segments.workspaceId, contacts.workspaceId))
-          .where(
-            and(
-              this.inWorkspace(contacts),
-              contactFilter,
-              ne(contacts.status, "archived"),
-              eq(segments.id, segmentId),
-              eq(segments.kind, "static"),
-            ),
-          ),
-      )
-      .onConflictDoNothing();
+    const result = await this.membershipInsert(
+      this.newMembers(contactFilter, segmentId),
+      segmentId,
+    );
     return result.meta.changes;
   }
 
+  private newMembers(contactFilter: SQL, segmentId: string): SQL {
+    return sql`SELECT ${contacts.id} AS id FROM ${contacts} JOIN ${segments}
+      ON ${segments.workspaceId} = ${contacts.workspaceId}
+      WHERE ${and(
+        this.inWorkspace(contacts),
+        contactFilter,
+        ne(contacts.status, "archived"),
+        eq(segments.id, segmentId),
+        eq(segments.kind, "static"),
+      )}
+      AND NOT EXISTS (SELECT 1 FROM ${segmentMemberships}
+        WHERE ${segmentMemberships.segmentId} = ${segmentId}
+          AND ${segmentMemberships.contactId} = ${contacts.id})`;
+  }
+
+  private membershipInsert(members: SQL, segmentId: string, now = nowIso()) {
+    return this.database.orm
+      .insert(segmentMemberships)
+      .select(
+        sql`SELECT ${this.context.workspaceId}, ${segmentId}, m.id, 'static', ${now} FROM (${members}) m WHERE 1 = 1`,
+      )
+      .onConflictDoNothing();
+  }
+
   /**
-   * Removes manually added segment membership rows for the selected
-   * non-archived contacts; dynamic memberships stay.
+   * Removes the selected non-archived contacts from a static segment,
+   * whichever path added them; dynamic memberships stay.
    */
   public async deleteSegmentMemberships(contactFilter: SQL, segmentId: string): Promise<number> {
     const result = await this.database.orm.delete(segmentMemberships).where(
@@ -76,7 +104,13 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
         this.inWorkspace(segmentMemberships),
         contactFilter,
         eq(segmentMemberships.segmentId, segmentId),
-        eq(segmentMemberships.source, "static"),
+        inArray(
+          segmentMemberships.segmentId,
+          this.database.orm
+            .select({ id: segments.id })
+            .from(segments)
+            .where(and(this.inWorkspace(segments), eq(segments.kind, "static"))),
+        ),
         exists(
           this.database.orm
             .select({ value: sql`1` })

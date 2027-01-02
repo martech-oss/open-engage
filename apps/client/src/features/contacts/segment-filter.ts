@@ -14,11 +14,20 @@ interface SegmentFilterResources {
   companies: ReadonlyArray<{ id: string; name: string }>;
 }
 
-/** Converts the currently visible contact filters into a reusable dynamic segment. */
+/**
+ * Converts the currently visible contact filters into a reusable dynamic
+ * segment, or null when a segment could not select the same contacts.
+ */
 export function createSegmentFilter(
   input: SegmentFilterInput,
   resources: SegmentFilterResources,
 ): SegmentFilter | null {
+  // Segments never contain archived contacts.
+  if (input.status === "archived") return null;
+  const tag = resources.tags.find((item) => item.id === input.tagId);
+  const company = resources.companies.find((item) => item.id === input.companyId);
+  if ((input.tagId && !tag) || (input.companyId && !company)) return null;
+
   const children: SegmentFilter[] = [];
   const query = input.q.trim();
 
@@ -26,12 +35,14 @@ export function createSegmentFilter(
     children.push({
       kind: "group",
       combinator: "or",
-      children: (["email", "first_name", "last_name"] as const).map((field) => ({
-        kind: "condition" as const,
-        field,
-        operator: "contains" as const,
-        value: query,
-      })),
+      children: (["email", "first_name", "last_name", "phone", "external_id"] as const).map(
+        (field) => ({
+          kind: "condition" as const,
+          field,
+          operator: "contains" as const,
+          value: query,
+        }),
+      ),
     });
   }
 
@@ -42,10 +53,8 @@ export function createSegmentFilter(
   addNumberCondition(children, "score", "gte", input.scoreMin);
   addNumberCondition(children, "score", "lte", input.scoreMax);
 
-  const tag = resources.tags.find((item) => item.id === input.tagId);
   addTextCondition(children, "tag", tag?.slug);
 
-  const company = resources.companies.find((item) => item.id === input.companyId);
   addTextCondition(children, "company", company?.name);
 
   if (children.length === 0) return null;

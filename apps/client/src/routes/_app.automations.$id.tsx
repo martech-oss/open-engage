@@ -5,17 +5,17 @@ import {
   automationDraftQueryOptions,
   formOptionsQueryOptions,
   segmentOptionsQueryOptions,
+  templateOptionsQueryOptions,
 } from "@/features/automations/automation-api";
 import { AutomationBuilder } from "@/features/automations/automation-editor-page";
 import { validateAutomationListSearch } from "@/features/automations/automation-list-search";
-import { emailTemplateOptionsQueryOptions } from "@/features/emails/email-api";
 
 export const Route = createFileRoute("/_app/automations/$id")({
   validateSearch: validateAutomationListSearch,
   loader: async ({ params, context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(automationDraftQueryOptions(params.id)),
-      context.queryClient.ensureQueryData(emailTemplateOptionsQueryOptions()),
+      context.queryClient.ensureQueryData(templateOptionsQueryOptions()),
       context.queryClient.ensureQueryData(formOptionsQueryOptions()),
       context.queryClient.ensureQueryData(segmentOptionsQueryOptions()),
     ]);
@@ -28,7 +28,7 @@ function AutomationRoute() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const { data: draft } = useSuspenseQuery(automationDraftQueryOptions(id));
-  const { data: templates } = useSuspenseQuery(emailTemplateOptionsQueryOptions());
+  const { data: templates } = useSuspenseQuery(templateOptionsQueryOptions());
   const { data: forms } = useSuspenseQuery(formOptionsQueryOptions());
   const { data: segments } = useSuspenseQuery(segmentOptionsQueryOptions());
   return (

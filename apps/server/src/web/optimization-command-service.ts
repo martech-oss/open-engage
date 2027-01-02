@@ -1,12 +1,18 @@
 import type { WorkspaceContext } from "@openengage/core/shared";
 import { workspaceReportDateRange } from "@openengage/core/shared";
-import type { DynamicContentWrite, Experiment, ExperimentWrite } from "@openengage/core/web";
+import {
+  resolveDynamicContentHtml,
+  type DynamicContentWrite,
+  type Experiment,
+  type ExperimentWrite,
+} from "@openengage/core/web";
 import type { OpenEngageDatabase } from "@openengage/database/client";
 import { isConstraintError } from "@openengage/database/shared";
 import { LandingDesignRepository, OptimizationRepository } from "@openengage/database/web";
 import { WorkspaceSettingsRepository } from "@openengage/database/workspaces";
 
 import type { RuntimeEnv } from "../env";
+import { resolveProjectVariables } from "../projects/variable-service";
 import { validateLandingReferences } from "./landing-reference-validation";
 import { sanitizeLandingHtml } from "./landing-safety";
 
@@ -107,6 +113,17 @@ export class OptimizationCommandService {
     }
     for (const rule of input.rules) {
       if (!(await this.experiments.validSegment(rule.segmentId))) return { kind: "invalid" };
+    }
+    const variables = await resolveProjectVariables(
+      this.database,
+      this.workspace.workspaceId,
+      version.document.variableProjectId ?? null,
+    );
+    try {
+      for (const html of [input.fallbackHtml, ...input.rules.map((rule) => rule.html)])
+        resolveDynamicContentHtml(html, variables);
+    } catch {
+      return { kind: "invalid" };
     }
     await this.experiments.saveDynamic({
       ...input,

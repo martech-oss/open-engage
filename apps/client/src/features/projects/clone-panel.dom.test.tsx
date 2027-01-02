@@ -66,6 +66,14 @@ vi.mock("./clone-api", async (importOriginal) => {
           options,
           resources: state.resources,
           sharedReferences: [],
+          skippedResources: [
+            {
+              kind: "email_sequence",
+              id: "old",
+              name: "Newsletter",
+              reason: "Transactional以外のメール",
+            },
+          ],
         };
       },
     }),
@@ -285,6 +293,7 @@ it("keeps the preview on start failure, reuses its request key, and displays pol
   fireEvent.click(screen.getByRole("button", { name: "コピー対象を確認" }));
   await screen.findByRole("button", { name: "この内容で複製" });
   state.start.mockRejectedValueOnce(new Error("Start failed"));
+  screen.getByText("Newsletter（Transactional以外のメール）");
   fireEvent.click(screen.getByRole("button", { name: "この内容で複製" }));
   await screen.findByText("Start failed");
   const selected = {
@@ -293,6 +302,7 @@ it("keeps the preview on start failure, reuses its request key, and displays pol
     options: state.saved[0]!,
     resources: [],
     sharedReferences: [],
+    skippedResources: [],
   };
   state.start.mockResolvedValueOnce(selected);
   fireEvent.click(screen.getByRole("button", { name: "この内容で複製" }));

@@ -8,6 +8,10 @@ export const listFormsProcedure = authed.website.listForms.handler(({ context })
   new SignupFormRepository(context.database, context.workspace).listSignupForms(),
 );
 
+export const listFormOptionsProcedure = authed.website.listFormOptions.handler(({ context }) =>
+  new SignupFormRepository(context.database, context.workspace).listSignupFormOptions(),
+);
+
 export const createFormProcedure = authed.website.createForm.handler(
   async ({ context, input, errors }) => {
     requireRole(context.workspace.role, "marketer", errors.FORBIDDEN);
@@ -21,6 +25,8 @@ export const createFormProcedure = authed.website.createForm.handler(
         return { id: outcome.id };
       case "turnstile_not_configured":
         throw errors.TURNSTILE_NOT_CONFIGURED();
+      case "invalid_domain":
+        throw errors.INVALID_DOMAIN();
       case "variable_invalid":
         throw errors.FORM_VARIABLE_INVALID({ cause: outcome.cause });
       case "slug_taken":
@@ -44,6 +50,8 @@ export const updateFormProcedure = authed.website.updateForm.handler(
         throw errors.FORM_NOT_FOUND();
       case "turnstile_not_configured":
         throw errors.TURNSTILE_NOT_CONFIGURED();
+      case "invalid_domain":
+        throw errors.INVALID_DOMAIN();
       case "variable_invalid":
         throw errors.FORM_VARIABLE_INVALID({ cause: outcome.cause });
       case "slug_taken":
@@ -63,6 +71,7 @@ export const archiveFormProcedure = authed.website.archiveForm.handler(
 
 export const formProcedures = {
   listForms: listFormsProcedure,
+  listFormOptions: listFormOptionsProcedure,
   createForm: createFormProcedure,
   updateForm: updateFormProcedure,
   archiveForm: archiveFormProcedure,

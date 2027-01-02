@@ -1,4 +1,17 @@
-import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { jsonRecordSchema } from "@openengage/core/shared";
 
@@ -15,6 +28,9 @@ import {
   type AutomationJobRow,
 } from "./engine-support";
 import { automationEnrollments, automationJobs, automationVersions } from "./schema";
+
+/** A leased job and the lease its worker must present. */
+export type AutomationJobClaim = { id: string; leaseId: string };
 
 export class AutomationJobRepository extends DatabaseRepository {
   /** Workspaces holding due pending jobs, oldest due first (dispatch fan-out). */
@@ -40,48 +56,86 @@ export class AutomationJobRepository extends DatabaseRepository {
   }
 
   /**
-   * Leases due pending jobs (pending -> leased). The lease UPDATE re-checks
-   * `status = 'pending'` and the lease expiry, so concurrent dispatchers can
-   * race on the same candidates and only the winner of each row keeps it.
+   * Leases due pending jobs (pending -> leased), oldest due first. Selecting
+   * and leasing is one statement, so concurrent dispatchers never share a job.
    */
-  public async claimDueJobs(
+  public claimDueJobs(
     now: string,
     leaseUntil: string,
     limit = 100,
     workspaceId?: string,
-  ): Promise<Array<{ id: string; leaseId: string }>> {
+  ): Promise<AutomationJobClaim[]> {
+    return this.claim(
+      now,
+      leaseUntil,
+      limit,
+      and(
+        eq(automationJobs.status, "pending"),
+        workspaceId ? eq(automationJobs.workspaceId, workspaceId) : undefined,
+      ),
+    );
+  }
+
+  /** Leases what one enrollment can run now, so its next node need not wait for the cron. */
+  public claimEnrollmentJobs(
+    job: Pick<AutomationJobRow, "workspaceId" | "enrollmentId">,
+    now: string,
+    leaseUntil: string,
+  ): Promise<AutomationJobClaim[]> {
+    return this.claim(
+      now,
+      leaseUntil,
+      1,
+      and(
+        eq(automationJobs.workspaceId, job.workspaceId),
+        eq(automationJobs.enrollmentId, job.enrollmentId),
+        // The `+` keeps SQLite on the enrollment index: without statistics it
+        // would walk every due job through the status one.
+        sql`+${automationJobs.status} = 'pending'`,
+      ),
+    );
+  }
+
+  private async claim(
+    now: string,
+    leaseUntil: string,
+    limit: number,
+    pending: SQL | undefined,
+  ): Promise<AutomationJobClaim[]> {
+    assertAutomationJobTransition("pending", "leased");
     const orm = this.database.orm;
-    const conditions = [
-      eq(automationJobs.status, "pending"),
-      lte(automationJobs.dueAt, now),
-      lt(automationJobs.attempts, AUTOMATION_MAX_STARTS),
-      or(isNull(automationJobs.leaseUntil), lt(automationJobs.leaseUntil, now))!,
-    ];
-    if (workspaceId) conditions.push(eq(automationJobs.workspaceId, workspaceId));
-    const candidates = await orm
+    const due = orm
       .select({ id: automationJobs.id })
       .from(automationJobs)
-      .where(and(...conditions))
+      .where(
+        and(
+          pending,
+          lte(automationJobs.dueAt, now),
+          lt(automationJobs.attempts, AUTOMATION_MAX_STARTS),
+          or(isNull(automationJobs.leaseUntil), lt(automationJobs.leaseUntil, now)),
+        ),
+      )
       .orderBy(asc(automationJobs.dueAt))
       .limit(limit);
-    const claims = candidates.map((candidate) => ({ id: candidate.id, leaseId: uuidv7() }));
-    const [first, ...rest] = claims.map((claim) =>
-      orm
-        .update(automationJobs)
-        .set({ status: "leased", leaseId: claim.leaseId, leaseUntil, updatedAt: now })
-        .where(
-          and(
-            eq(automationJobs.id, claim.id),
-            eq(automationJobs.status, "pending"),
-            lt(automationJobs.attempts, AUTOMATION_MAX_STARTS),
-            or(isNull(automationJobs.leaseUntil), lt(automationJobs.leaseUntil, now)),
-          ),
-        ),
-    );
-    if (!first) return [];
-    assertAutomationJobTransition("pending", "leased");
-    const results = await orm.batch([first, ...rest]);
-    return claims.filter((_, index) => results[index]?.meta.changes === 1);
+    const rows = await orm
+      .update(automationJobs)
+      .set({
+        status: "leased",
+        // Unique per job, so a lease never authorises another job.
+        leaseId: sql`${uuidv7()} || ':' || ${automationJobs.id}`,
+        leaseUntil,
+        updatedAt: now,
+      })
+      .where(inArray(automationJobs.id, due))
+      .returning({
+        id: automationJobs.id,
+        leaseId: sql<string>`${automationJobs.leaseId}`,
+        dueAt: automationJobs.dueAt,
+      });
+    // RETURNING has no order of its own.
+    return rows
+      .sort((left, right) => left.dueAt.localeCompare(right.dueAt))
+      .map(({ id, leaseId }) => ({ id, leaseId }));
   }
 
   /** Loads a leased/running job with its graph, enrollment and contact row. */

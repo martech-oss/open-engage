@@ -143,7 +143,8 @@ export function useAssetsPageController(
     setSearch,
     items,
     total,
-    loading: assetsQuery.isFetching,
+    loading: assetsQuery.isPending,
+    stale: assetsQuery.isPlaceholderData,
     pagination: {
       hasNextPage: Boolean(nextCursor),
       hasPreviousPage,

@@ -15,21 +15,20 @@ export async function campaignReport(
   currency: string,
   attributionModel: "first_touch" | "last_touch" = "last_touch",
 ) {
-  const rows = await new CampaignReportRepository(database).attribution(
-    workspaceId,
-    range,
-    currency,
-  );
+  const repository = new CampaignReportRepository(database);
+  const [rows, influencedDeals] = await Promise.all([
+    repository.attribution(workspaceId, range, currency),
+    repository.influencedDealCount(workspaceId, range, currency),
+  ]);
   const totals = rows.reduce(
     (total, row) => ({
       touches: total.touches + row.touches,
       contacts: total.contacts + row.contacts,
-      influencedDeals: total.influencedDeals + row.influencedDeals,
       firstTouchValue: total.firstTouchValue + row.firstTouchValue,
       lastTouchValue: total.lastTouchValue + row.lastTouchValue,
       cost: total.cost + row.cost,
     }),
-    { touches: 0, contacts: 0, influencedDeals: 0, firstTouchValue: 0, lastTouchValue: 0, cost: 0 },
+    { touches: 0, contacts: 0, firstTouchValue: 0, lastTouchValue: 0, cost: 0 },
   );
   return {
     category: "campaigns" as const,
@@ -40,6 +39,7 @@ export async function campaignReport(
       campaigns: rows.length,
       activeCampaigns: rows.filter((row) => row.touches > 0).length,
       ...totals,
+      influencedDeals,
       attributedValue:
         attributionModel === "first_touch" ? totals.firstTouchValue : totals.lastTouchValue,
       roi: roi(

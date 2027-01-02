@@ -2,11 +2,10 @@ import { createExecutionContext, createScheduledController } from "cloudflare:te
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MaintenanceRepository } from "@openengage/database/testing";
-
 import { runDailyMaintenance } from "../src/platform/maintenance-worker";
 import { scheduled } from "../src/runtime/dispatch";
 import { seedWorkspaceClient } from "./factory";
+import { jobsQueueRuntime } from "./jobs-queue-support";
 import { publicPost } from "./public-requests";
 
 afterEach(() => vi.restoreAllMocks());
@@ -80,12 +79,6 @@ describe("public form atomic idempotency", () => {
   });
 
   it("catches daily maintenance retaining processed public-form work beyond seven days", async () => {
-    // Keep the outbox purge real while isolating unrelated daily jobs. The
-    // existing metrics rollup is outside this regression's behavior.
-    vi.spyOn(MaintenanceRepository.prototype, "findEventsToArchive").mockResolvedValue([]);
-    vi.spyOn(MaintenanceRepository.prototype, "rollupDailyMetrics").mockResolvedValue();
-    vi.spyOn(MaintenanceRepository.prototype, "purgeExpiredIdempotencyKeys").mockResolvedValue();
-    vi.spyOn(MaintenanceRepository.prototype, "reconcileContactScores").mockResolvedValue(0);
     const form = await createPublicForm("processed-retention");
     const response = await publicPost(form.path, {
       email: "retention@example.com",
@@ -229,10 +222,18 @@ describe("public form atomic idempotency", () => {
       .run();
 
     const controller = createScheduledController({ cron: "* * * * *" });
+    const { runtime, published, drain } = jobsQueueRuntime();
     await Promise.all([
-      scheduled(controller, env, createExecutionContext()),
-      scheduled(controller, env, createExecutionContext()),
+      scheduled(controller, runtime, createExecutionContext()),
+      scheduled(controller, runtime, createExecutionContext()),
     ]);
+    // Both scanners hand the event over; only one delivery may process it.
+    expect(
+      published.filter(
+        (message) => message.kind === "contact_event" && message.eventId === work.eventId,
+      ),
+    ).toHaveLength(2);
+    await drain();
     const afterConcurrentScan = await env.DB.prepare(
       "SELECT c.score, o.status, o.attempt_count AS attemptCount FROM contacts c JOIN contact_events e ON e.contact_id = c.id JOIN contact_event_outbox o ON o.event_id = e.id WHERE c.workspace_id = ? AND e.type = 'form_submitted'",
     )
@@ -240,7 +241,8 @@ describe("public form atomic idempotency", () => {
       .first<{ score: number; status: string; attemptCount: number }>();
     expect(afterConcurrentScan).toEqual({ score: 5, status: "processed", attemptCount: 1 });
 
-    await scheduled(controller, env, createExecutionContext());
+    await scheduled(controller, runtime, createExecutionContext());
+    await drain();
     const afterProcessedScan = await env.DB.prepare(
       "SELECT c.score, o.attempt_count AS attemptCount FROM contacts c JOIN contact_events e ON e.contact_id = c.id JOIN contact_event_outbox o ON o.event_id = e.id WHERE c.workspace_id = ? AND e.type = 'form_submitted'",
     )
@@ -275,11 +277,13 @@ describe("public form atomic idempotency", () => {
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ data: { accepted: true, message: "Accepted" } });
 
+    const { runtime, drain } = jobsQueueRuntime();
     await scheduled(
       createScheduledController({ cron: "* * * * *" }),
-      env,
+      runtime,
       createExecutionContext(),
     );
+    await drain();
 
     const counts = await env.DB.prepare(
       "SELECT (SELECT COUNT(*) FROM contacts WHERE workspace_id = ? AND email = 'pending@example.com') AS contacts, (SELECT COUNT(*) FROM form_submissions WHERE workspace_id = ?) AS submissions, (SELECT COUNT(*) FROM contact_events WHERE workspace_id = ?) AS events, (SELECT COUNT(*) FROM contact_event_outbox WHERE workspace_id = ? AND status = 'pending') AS pending_work, (SELECT COUNT(*) FROM contact_event_outbox WHERE workspace_id = ? AND status = 'processed') AS processed_work, (SELECT COUNT(*) FROM contact_event_projections WHERE workspace_id = ?) AS projections",

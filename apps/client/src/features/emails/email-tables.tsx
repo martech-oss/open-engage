@@ -2,7 +2,7 @@ import { Pencil } from "lucide-react";
 import { type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { ArchiveConfirm } from "@/components/app-ui/dialogs";
+import { AdminArchiveConfirm } from "@/components/app-ui/admin-archive-confirm";
 import { type DataTableColumn, DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,9 @@ import { useWorkspaceFormatters } from "@/lib/workspace-time";
 
 export function TemplateTable({
   items,
-  loading,
   onEdit,
 }: {
   items: EmailTemplate[];
-  loading: boolean;
   onEdit: (template: EmailTemplate) => void;
 }): ReactNode {
   const { formatDateTime } = useWorkspaceFormatters();
@@ -122,7 +120,7 @@ export function TemplateTable({
           >
             公開
           </Button>
-          <ArchiveConfirm label={template.name} onConfirm={() => void archive(template)} />
+          <AdminArchiveConfirm label={template.name} onConfirm={() => void archive(template)} />
         </div>
       ),
       headClassName: "text-right",
@@ -136,7 +134,6 @@ export function TemplateTable({
         rows={items}
         rowKey={(template) => template.id}
         caption="メールテンプレート一覧"
-        loading={loading}
         skeletonRowCount={3}
         emptyTitle="テンプレートがありません"
         emptyDescription="AIまたは手動でメールテンプレートを作成してください。"

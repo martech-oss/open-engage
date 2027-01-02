@@ -11,24 +11,9 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailTemplate } from "@/features/emails/email-api";
 
-export function ArchivedResources({
-  templates,
-  loading,
-}: {
-  templates: EmailTemplate[];
-  loading: boolean;
-}): ReactNode {
-  if (loading) {
-    return (
-      <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-48 w-full" />
-        <Skeleton className="h-48 w-full" />
-      </div>
-    );
-  }
+export function ArchivedResources({ templates }: { templates: EmailTemplate[] }): ReactNode {
   if (templates.length === 0) {
     return (
       <EmptyState

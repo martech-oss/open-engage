@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ContactOptions } from "@/features/contacts/contact-api";
 import { ContactSales } from "@/features/deals/contact-sales";
+import { useWorkspaceCapability } from "@/lib/app-bootstrap";
 import { getErrorMessage } from "@/lib/errors";
 import type { ContactProfile } from "@openengage/core/contacts";
 
@@ -118,6 +119,7 @@ function DrawerHeader({
   onRestore: () => Promise<boolean>;
 }): ReactNode {
   const contact = profile.contact;
+  const canArchive = useWorkspaceCapability("manageWorkspace");
   return (
     <SheetHeader className="shrink-0 border-b bg-background p-4 pr-12">
       <div className="flex items-start gap-4">
@@ -143,7 +145,7 @@ function DrawerHeader({
           <TabsTrigger value="activity">アクティビティ</TabsTrigger>
           <TabsTrigger value="details">プロフィール</TabsTrigger>
         </TabsList>
-        {contact.status === "archived" ? (
+        {!canArchive ? null : contact.status === "archived" ? (
           <Button
             variant="outline"
             className="ml-auto"

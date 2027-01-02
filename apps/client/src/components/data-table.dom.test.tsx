@@ -2,6 +2,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { DataTable, type DataTableColumn } from "./data-table";
@@ -36,6 +37,64 @@ describe("DataTable sorting authority", () => {
     expect(screen.queryByRole("button", { name: /名前/ })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "名前" }).getAttribute("aria-sort")).toBeNull();
     expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Beta", "Alpha"]);
+  });
+});
+
+describe("DataTable rows", () => {
+  it("keeps an input in a cell focused while the page re-renders with new columns", async () => {
+    function EditableTable() {
+      const [value, setValue] = useState("");
+      return (
+        <DataTable
+          columns={[
+            {
+              key: "note",
+              header: "メモ",
+              cell: () => (
+                <input
+                  aria-label="メモを入力"
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                />
+              ),
+            },
+          ]}
+          rows={rows.slice(0, 1)}
+          rowKey={(row) => row.id}
+          caption="テスト"
+          emptyTitle="空"
+        />
+      );
+    }
+    render(<EditableTable />);
+    const input = screen.getByRole("textbox", { name: "メモを入力" });
+
+    await userEvent.type(input, "abc");
+
+    expect(screen.getByRole("textbox", { name: "メモを入力" })).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLInputElement).value).toBe("abc");
+  });
+
+  it("keeps showing the previous rows, without their actions, until the next ones arrive", () => {
+    const table = (stale: boolean) => (
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        caption="テスト"
+        emptyTitle="空"
+        stale={stale}
+      />
+    );
+    const { container, rerender } = render(table(true));
+    const body = container.querySelector("tbody");
+
+    expect(body?.textContent).toContain("Beta");
+    expect(body?.hasAttribute("inert")).toBe(true);
+
+    rerender(table(false));
+    expect(body?.hasAttribute("inert")).toBe(false);
   });
 });
 

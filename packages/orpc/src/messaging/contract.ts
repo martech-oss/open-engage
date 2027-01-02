@@ -5,6 +5,7 @@ import * as z from "zod";
 import {
   emailTemplatePreviewSchema,
   emailSegmentOptionSchema,
+  emailTemplateOptionSchema,
   emailTemplateSchema,
   emailTemplateUpdateSchema,
   emailTemplateWriteSchema,
@@ -118,8 +119,12 @@ export const emailsContract = {
     .output(ackSchema),
 
   // Admin-UI option lists. Distinct REST paths so they never collide with the
-  // canonical /segments and /subscription-topics resources when both are
+  // canonical /emails/templates, /segments and /subscription-topics resources when both are
   // exposed through the OpenAPI surface.
+  listTemplateOptions: oc
+    .meta(openapi({ method: "GET", path: "/emails/options/templates" }))
+    .errors(workspaceErrors)
+    .output(z.array(emailTemplateOptionSchema)),
   listSegmentOptions: oc
     .meta(openapi({ method: "GET", path: "/emails/options/segments" }))
     .errors(workspaceErrors)

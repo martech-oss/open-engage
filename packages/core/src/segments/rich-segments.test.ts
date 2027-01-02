@@ -134,3 +134,28 @@ it("accepts an explicit program member scope with status, outcome and cohort con
     }).success,
   ).toBe(true);
 });
+
+it("compares date fields in UTC, the format they are stored in", () => {
+  const compiled = compileSegmentFilter(
+    "ws",
+    segmentFilterSchema.parse({
+      kind: "group",
+      combinator: "and",
+      children: [
+        {
+          kind: "condition",
+          field: "created_at",
+          operator: "gte",
+          value: "2026-01-01T00:00:00+09:00",
+        },
+        {
+          kind: "condition",
+          field: "event_occurred_at",
+          operator: "lt",
+          value: "2026-01-02T00:00:00Z",
+        },
+      ],
+    }),
+  );
+  expect(compiled.params).toEqual(["ws", "2025-12-31T15:00:00.000Z", "2026-01-02T00:00:00.000Z"]);
+});

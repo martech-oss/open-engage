@@ -16,7 +16,10 @@ export const Route = createFileRoute("/_app/companies/")({
     middlewares: [stripSearchParams(companySearchDefaults)],
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: async ({ deps, context }) => {
+  loader: async ({ cause, deps, context }) => {
+    // While the page is open it keeps its rows until the next ones arrive; waiting here would
+    // replace the whole page, search box included, with the loading screen.
+    if (cause === "stay") return undefined;
     await Promise.all([
       context.queryClient.ensureQueryData(companiesQueryOptions(deps.q)),
       context.queryClient.ensureQueryData(companyEnrichmentCapabilityQueryOptions()),

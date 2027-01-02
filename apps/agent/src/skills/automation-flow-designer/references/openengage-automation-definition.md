@@ -73,7 +73,7 @@ Set `type` to `decision`. Config contains:
 - optional `resourceId`.
 - `withinMinutes`: positive integer up to 525,600.
 
-A decision may branch with `yes`, `no`, and `timeout` edges.
+A decision branches with `yes` (the event arrived in time) and/or `timeout` (it did not). It has no `no` branch.
 
 ## Delay nodes
 
@@ -81,7 +81,7 @@ Set `type` to `delay` and choose one config:
 
 - Relative: `{ "mode": "relative", "minutes": 1..525600 }`.
 - Absolute: `{ "mode": "absolute", "at": "ISO-8601 datetime" }`.
-- Window: `{ "mode": "window", "minutes": 1..525600, "weekdays": [0..6], "startHour": 0..23, "endHour": 1..24 }`.
+- Window: `{ "mode": "window", "minutes": 1..525600, "weekdays": [0..6], "startHour": 0..23, "endHour": 1..24 }`. `endHour` must be greater than `startHour`; windows cannot cross midnight.
 
 ## Edges and graph rules
 
@@ -89,7 +89,7 @@ Each edge is `{ "id", "source", "target", "branch" }`.
 
 - Source, action, and delay nodes use `next`.
 - Condition nodes use `yes` or `no`.
-- Decision nodes use `yes`, `no`, or `timeout`.
+- Decision nodes use `yes` or `timeout`.
 - Keep node IDs and edge IDs unique.
 - Reference existing endpoints only.
 - Ensure exactly one source, no cycles, and all nodes reachable from the source.

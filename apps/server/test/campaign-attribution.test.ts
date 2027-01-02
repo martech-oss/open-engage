@@ -146,6 +146,7 @@ describe("campaign attribution", () => {
       firstTouchValue: 0,
       lastTouchValue: 500_000,
     });
+    expect(report.summary.influencedDeals).toBe(1);
     expect(report.summary.firstTouchValue).toBe(500_000);
     expect(report.summary.lastTouchValue).toBe(500_000);
   });

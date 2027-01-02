@@ -28,8 +28,10 @@ export interface ContactResourceRouterDependencies {
   }): Promise<boolean>;
 }
 
-export const contactOptionsProcedure = authed.contacts.options.handler(({ context }) =>
-  getContactOptions(context.database, context.workspace),
+export const contactOptionsProcedure = authed.contacts.options.handler(({ context, input }) =>
+  getContactOptions(context.database, context.workspace, {
+    includeCompanies: input?.includeCompanies ?? true,
+  }),
 );
 
 export const contactProfileProcedure = authed.contacts.profile.handler(

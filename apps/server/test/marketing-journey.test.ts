@@ -7,13 +7,12 @@ import { createDatabase } from "@openengage/database/client";
 
 import { processAutomationJob } from "../src/automations/worker";
 import { createAutomationExecutionDependencies } from "../src/runtime/automation-execution";
-import { retryPendingPublicFormEvents } from "../src/runtime/contact-event-service";
+import { publishDueContactEvents } from "../src/runtime/contact-event-service";
 import { processVisitorHistory } from "../src/runtime/visitor-history-worker";
 import { reconcileContactSegmentMemberships } from "../src/segments/membership-service";
 import { verifyMeasurementContext } from "../src/web/measurement-service";
-import { withBindings } from "./bindings";
 import { seedMember, seedWorkspaceClient } from "./factory";
-import { queueDouble } from "./queue-double";
+import { jobsQueueRuntime } from "./jobs-queue-support";
 
 async function post(path: string, body: unknown) {
   return exports.default.fetch(
@@ -29,9 +28,8 @@ it("connects anonymous LP -> form -> score segment -> handoff -> won deal -> ROI
   const fixture = await seedWorkspaceClient(env.DB),
     { client, workspaceId, slug, userId } = fixture;
   await seedMember(env.DB, fixture);
-  const database = createDatabase(env.DB),
-    queue = queueDouble();
-  const runtime = withBindings({ JOBS_QUEUE: queue });
+  const database = createDatabase(env.DB);
+  const { queue, runtime, drain } = jobsQueueRuntime();
   const project = await client.projects.create({ name: "LP journey" });
   const today = new Date().toISOString().slice(0, 10);
   await client.projects.createCost({
@@ -152,7 +150,8 @@ it("connects anonymous LP -> form -> score segment -> handoff -> won deal -> ROI
   const response = await post(`/f/${slug}/lp-${binding.formId}`, submission);
   expect(response.status).toBe(202);
   expect((await post(`/f/${slug}/lp-${binding.formId}`, submission)).status).toBe(202);
-  expect(await retryPendingPublicFormEvents(database, queue)).toEqual([]);
+  await publishDueContactEvents(database, queue);
+  await drain();
   await processVisitorHistory(runtime, workspaceId, measurement!.visitorId!);
   const contact = await env.DB.prepare(
     "SELECT id,score FROM contacts WHERE workspace_id=? AND email=?",
@@ -161,7 +160,8 @@ it("connects anonymous LP -> form -> score segment -> handoff -> won deal -> ROI
     .first<{ id: string; score: number }>();
   expect(contact?.score).toBe(10);
   await reconcileContactSegmentMemberships(database, workspaceId, contact!.id);
-  expect(await retryPendingPublicFormEvents(database, queue)).toEqual([]);
+  await publishDueContactEvents(database, queue);
+  await drain();
   for (let turn = 0; turn < 4; turn++) {
     const jobs = await new AutomationJobRepository(database).claimDueJobs(
       new Date().toISOString(),
@@ -181,6 +181,7 @@ it("connects anonymous LP -> form -> score segment -> handoff -> won deal -> ROI
         createAutomationExecutionDependencies(runtime),
       );
     }
+    await drain();
   }
   expect(await client.deals.contactTasks({ contactId: contact!.id })).toHaveLength(1);
   expect(

@@ -46,6 +46,7 @@ export function ContactsPage({ initialSearch }: { initialSearch: ContactSearch }
         <ContactsToolbar
           filters={controller.filters}
           options={controller.options}
+          selectedCompany={controller.selectedCompany}
           total={controller.total}
           advancedOpen={controller.advancedOpen}
           onToggleAdvanced={controller.toggleAdvanced}
@@ -78,6 +79,7 @@ export function ContactsPage({ initialSearch }: { initialSearch: ContactSearch }
           contacts={controller.contacts}
           columns={controller.columns}
           loading={controller.loading}
+          stale={controller.stale}
           pagination={controller.pagination}
           onOpen={controller.setActiveContactId}
         />

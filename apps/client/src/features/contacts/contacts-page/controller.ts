@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshSegment as refreshSegmentResource } from "@/features/segments/segment-api";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
 import { useFormSubmission } from "@/hooks/use-form-submission";
+import { useWorkspaceCapability } from "@/lib/app-bootstrap";
 import { saveFile } from "@/lib/csv";
 import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
 import type { ContactSummary } from "@openengage/core/contacts";
 
+import { useSelectedCompany } from "../company-picker";
 import {
   buildContactExportFilter,
   bulkUpdateContacts,
@@ -36,6 +38,7 @@ import { useKeyedContactSelection } from "./selection";
 export function useContactsPageController(initialSearch: ContactSearch) {
   const { formatRelativeTime } = useWorkspaceFormatters();
   const queryClient = useQueryClient();
+  const canArchive = useWorkspaceCapability("manageWorkspace");
   const paginationKey = contactPaginationKey(initialSearch);
   const {
     cursor,
@@ -51,6 +54,7 @@ export function useContactsPageController(initialSearch: ContactSearch) {
   const total = contactsQuery.data?.total ?? 0;
   const nextCursor = contactsQuery.data?.nextCursor;
   const filters = useContactFilters(initialSearch);
+  const selectedCompany = useSelectedCompany(filters.companyId);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const { selected, setSelected, bulkAction, setBulkAction, bulkResourceId, setBulkResourceId } =
     useKeyedContactSelection(paginationKey);
@@ -197,8 +201,9 @@ export function useContactsPageController(initialSearch: ContactSearch) {
     });
   }
 
-  const segmentFilter = selectedSegmentFilter(filters, options);
+  const segmentFilter = selectedSegmentFilter(filters, options, selectedCompany);
   const columns = contactColumns({
+    canArchive,
     contacts,
     formatRelativeTime,
     selected,
@@ -229,8 +234,10 @@ export function useContactsPageController(initialSearch: ContactSearch) {
   return {
     contacts,
     options,
+    selectedCompany,
     total,
-    loading: contactsQuery.isFetching,
+    loading: contactsQuery.isPending,
+    stale: contactsQuery.isPlaceholderData,
     filters,
     advancedOpen,
     toggleAdvanced: () => setAdvancedOpen((open) => !open),

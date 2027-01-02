@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm";
 
 import { type ContactTimelineEvent } from "@openengage/core/contacts";
 import { segmentFilterSchema, type SegmentFilter } from "@openengage/core/segments";
@@ -6,6 +6,7 @@ import { jsonRecordSchema } from "@openengage/core/shared";
 
 import { scoreEvents } from "../scoring/schema";
 import { segmentMemberships, segments } from "../segments/schema";
+import { inList } from "../shared/database-utils";
 import { decodeJson, decodeNullableJson } from "../shared/json-codec";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { companies, companyContacts, contactEvents, contacts, contactTags, tags } from "./schema";
@@ -13,8 +14,8 @@ import { companies, companyContacts, contactEvents, contacts, contactTags, tags 
 const CONTACT_DETAIL_FEED_LIMIT = 100;
 
 export class ContactResourceQueryRepository extends WorkspaceRepository {
-  /** Loads every filter option for the contact list page in one atomic batch. */
-  public async getContactOptionRows() {
+  /** Loads the contact filter options in one atomic batch; companies only on request. */
+  public async getContactOptionRows({ includeCompanies }: { includeCompanies: boolean }) {
     const workspaceId = this.context.workspaceId;
     const orm = this.database.orm;
     const [tagRows, segmentRows, stageRows, accountRows] = await orm.batch([
@@ -82,7 +83,9 @@ export class ContactResourceQueryRepository extends WorkspaceRepository {
             eq(contacts.id, companyContacts.contactId),
           ),
         )
-        .where(eq(companies.workspaceId, workspaceId))
+        .where(
+          and(eq(companies.workspaceId, workspaceId), includeCompanies ? undefined : sql`FALSE`),
+        )
         .groupBy(companies.id)
         .orderBy(asc(companies.name)),
     ]);
@@ -204,7 +207,7 @@ export class ContactResourceQueryRepository extends WorkspaceRepository {
           and(eq(tags.workspaceId, contactTags.workspaceId), eq(tags.id, contactTags.tagId)),
         )
         .where(
-          and(eq(contactTags.workspaceId, workspaceId), inArray(contactTags.contactId, contactIds)),
+          and(eq(contactTags.workspaceId, workspaceId), inList(contactTags.contactId, contactIds)),
         )
         .orderBy(asc(tags.name)),
       orm
@@ -227,7 +230,7 @@ export class ContactResourceQueryRepository extends WorkspaceRepository {
         .where(
           and(
             eq(companyContacts.workspaceId, workspaceId),
-            inArray(companyContacts.contactId, contactIds),
+            inList(companyContacts.contactId, contactIds),
           ),
         )
         .orderBy(desc(companyContacts.isPrimary), asc(companies.name)),

@@ -1,13 +1,47 @@
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { projectProgramDefinitionSchema } from "@openengage/core/projects";
 
+import { member } from "../auth/schema";
+import { assignmentGroups } from "../deals/sales-schema";
 import { projectPrograms, projectProgramVersions } from "../projects/program-schema";
 import { projects } from "../projects/schema";
 import { scoringCategories } from "../scoring/schema";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { automations, automationVersions } from "./schema";
 export class AutomationCatalogRepository extends WorkspaceRepository {
+  /** Who a sales handoff can go to: the same eligibility the handoff applies at run time. */
+  public async salesAssignees(): Promise<{ ownerIds: string[]; groupIds: string[] }> {
+    const eligible = inArray(member.role, ["owner", "admin", "marketer"]);
+    const [owners, groups] = await this.database.orm.batch([
+      this.database.orm
+        .select({ id: member.userId })
+        .from(member)
+        .where(and(eq(member.organizationId, this.context.workspaceId), eligible)),
+      this.database.orm
+        .select({ id: assignmentGroups.id })
+        .from(assignmentGroups)
+        .where(
+          and(
+            this.inWorkspace(assignmentGroups),
+            exists(
+              this.database.orm
+                .select({ id: member.id })
+                .from(member)
+                .where(
+                  and(
+                    eq(member.organizationId, assignmentGroups.workspaceId),
+                    eligible,
+                    sql`${member.userId} IN (SELECT value FROM json_each(${assignmentGroups.userIds}))`,
+                  ),
+                ),
+            ),
+          ),
+        ),
+    ]);
+    return { ownerIds: owners.map((row) => row.id), groupIds: groups.map((row) => row.id) };
+  }
+
   public async executionOptions() {
     const [projectRows, callableAutomations, categories] = await Promise.all([
       this.database.orm

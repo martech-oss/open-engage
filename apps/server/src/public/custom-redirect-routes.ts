@@ -4,8 +4,7 @@ import { PublicCustomRedirectRepository } from "@openengage/database/web";
 
 import { apiError } from "../auth/access";
 import type { AppEnvironment } from "../env";
-import type { JobsQueue } from "../platform/queue-messages";
-import { recordContactEvent } from "../runtime/contact-event-service";
+import { acceptContactEvent } from "../runtime/contact-event-intake";
 import { VisitorIdentityService } from "../web/visitor-identity-service";
 
 export function registerPublicCustomRedirectRoutes(publicApp: Hono<AppEnvironment>): void {
@@ -28,10 +27,9 @@ export function registerPublicCustomRedirectRoutes(publicApp: Hono<AppEnvironmen
     context.header("Cache-Control", "private, no-store");
     context.header("Referrer-Policy", "no-referrer");
     context.executionCtx.waitUntil(
-      recordRedirectClick(database, {
+      recordRedirectClick(context, database, {
         redirect,
         ...(visitor ? { visitorId: visitor.id, contactId: visitor.contactId } : {}),
-        queue: context.env.JOBS_QUEUE,
       }),
     );
     return context.redirect(redirect.destinationUrl, 302);
@@ -39,19 +37,19 @@ export function registerPublicCustomRedirectRoutes(publicApp: Hono<AppEnvironmen
 }
 
 async function recordRedirectClick(
-  database: Parameters<typeof recordContactEvent>[0],
+  context: Parameters<typeof acceptContactEvent>[0],
+  database: Parameters<typeof acceptContactEvent>[1],
   input: {
     redirect: { id: string; workspaceId: string; destinationUrl: string };
     visitorId?: string;
     contactId?: string | null;
-    queue: JobsQueue;
   },
 ): Promise<void> {
   const repository = new PublicCustomRedirectRepository(database);
   await repository.countClick(input.redirect.id);
   if (!input.visitorId) return;
   const contactId = input.contactId ?? null;
-  await recordContactEvent(database, {
+  await acceptContactEvent(context, database, {
     workspaceId: input.redirect.workspaceId,
     contactId,
     ...(input.visitorId ? { visitorId: input.visitorId } : {}),
@@ -59,6 +57,5 @@ async function recordRedirectClick(
     resourceType: "custom_redirect",
     resourceId: input.redirect.id,
     properties: { url: input.redirect.destinationUrl },
-    queue: input.queue,
   });
 }
