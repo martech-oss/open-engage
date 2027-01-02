@@ -14,8 +14,8 @@ import { companies, companyContacts, contactEvents, contacts, contactTags, tags 
 const CONTACT_DETAIL_FEED_LIMIT = 100;
 
 export class ContactResourceQueryRepository extends WorkspaceRepository {
-  /** Loads every filter option for the contact list page in one atomic batch. */
-  public async getContactOptionRows() {
+  /** Loads the contact filter options in one atomic batch; companies only on request. */
+  public async getContactOptionRows({ includeCompanies }: { includeCompanies: boolean }) {
     const workspaceId = this.context.workspaceId;
     const orm = this.database.orm;
     const [tagRows, segmentRows, stageRows, accountRows] = await orm.batch([
@@ -83,7 +83,9 @@ export class ContactResourceQueryRepository extends WorkspaceRepository {
             eq(contacts.id, companyContacts.contactId),
           ),
         )
-        .where(eq(companies.workspaceId, workspaceId))
+        .where(
+          and(eq(companies.workspaceId, workspaceId), includeCompanies ? undefined : sql`FALSE`),
+        )
         .groupBy(companies.id)
         .orderBy(asc(companies.name)),
     ]);

@@ -1,4 +1,4 @@
-import { and, asc, eq, notExists, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, notExists, sql } from "drizzle-orm";
 
 import { contactEvents, contacts } from "../contacts/schema";
 import { DatabaseRepository } from "../shared/repository-base";
@@ -68,7 +68,8 @@ export class AutomationInactivityRepository extends DatabaseRepository {
                   eq(automationEnrollments.workspaceId, automationTriggers.workspaceId),
                   eq(automationEnrollments.automationId, automationTriggers.automationId),
                   eq(automationEnrollments.contactId, contacts.id),
-                  isNull(automationEnrollments.parentJobId),
+                  // Unary plus: the parent-job index would match every root enrollment.
+                  sql`+${automationEnrollments.parentJobId} IS NULL`,
                   sql`(${automationTriggers.reentry}='once' OR ${automationEnrollments.sourceEventId}=('inactive:' || ${automationTriggers.automationId} || ':' || ${contacts.id} || ':' || ${lastActivity}))`,
                 ),
               ),

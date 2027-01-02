@@ -54,6 +54,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
 export function ContactsToolbar({
   filters,
   options,
+  selectedCompany,
   total,
   advancedOpen,
   onToggleAdvanced,
@@ -65,6 +66,7 @@ export function ContactsToolbar({
 }: {
   filters: ContactFilters;
   options: ContactOptions;
+  selectedCompany: { name: string } | undefined;
   total: number;
   advancedOpen: boolean;
   onToggleAdvanced: () => void;
@@ -74,7 +76,7 @@ export function ContactsToolbar({
   onExport: () => void;
   busy: boolean;
 }): ReactNode {
-  const chips = activeChips(filters, options);
+  const chips = activeChips(filters, options, selectedCompany);
   const selectedSegment = options.segments.find((segment) => segment.id === filters.segmentId);
 
   return (
@@ -205,6 +207,7 @@ export function ContactsToolbar({
 function activeChips(
   filters: ContactFilters,
   options: ContactOptions,
+  company: { name: string } | undefined,
 ): Array<{ label: string; onRemove: () => void }> {
   const chips: Array<{ label: string; onRemove: () => void }> = [];
   const segment = options.segments.find((item) => item.id === filters.segmentId);
@@ -216,7 +219,6 @@ function activeChips(
   }
   const tag = options.tags.find((item) => item.id === filters.tagId);
   if (tag) chips.push({ label: `タグ: ${tag.name}`, onRemove: () => filters.setTagId("") });
-  const company = options.companies.find((item) => item.id === filters.companyId);
   if (company) {
     chips.push({ label: `会社: ${company.name}`, onRemove: () => filters.setCompanyId("") });
   }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { FormInput, FormNativeSelect } from "@/components/app-ui";
 import { NativeSelectOption } from "@/components/ui/native-select";
 
+import { CompanySelectField } from "../company-picker";
 import type { ContactOptions } from "../contact-api";
 import type { ContactFilters } from "../contact-filters";
 
@@ -41,19 +42,12 @@ export function AdvancedContactFilters({
           </NativeSelectOption>
         ))}
       </FormNativeSelect>
-      <FormNativeSelect
-        label="会社"
+      <CompanySelectField
         name="company-filter"
+        emptyLabel="すべて"
         value={filters.companyId}
-        onChange={(event) => filters.setCompanyId(event.target.value)}
-      >
-        <NativeSelectOption value="">すべて</NativeSelectOption>
-        {options.companies.map((company) => (
-          <NativeSelectOption key={company.id} value={company.id}>
-            {company.name}
-          </NativeSelectOption>
-        ))}
-      </FormNativeSelect>
+        onChange={filters.setCompanyId}
+      />
       <FormInput
         label="スコア下限"
         name="scoreMin-filter"

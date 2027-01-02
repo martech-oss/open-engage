@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import type { ContactOptions } from "@/features/contacts/contact-api";
 import type { ContactProfile } from "@openengage/core/contacts";
 
-import { ControlledSelect, Section } from "./contact-bits";
+import { CompanySelectField } from "./company-picker";
+import { Section } from "./contact-bits";
 import { RelationEditor, SegmentEditor } from "./contact-editors";
 
 export function ContactDrawerRelations({
@@ -49,7 +50,6 @@ export function ContactDrawerRelations({
       />
       <CompanyRelations
         profile={profile}
-        options={options}
         disabled={disabled || busy}
         onAdd={onAddCompany}
         onRemove={onRemoveCompany}
@@ -71,13 +71,11 @@ export function ContactDrawerRelations({
 
 function CompanyRelations({
   profile,
-  options,
   disabled,
   onAdd,
   onRemove,
 }: {
   profile: ContactProfile;
-  options: ContactOptions;
   disabled: boolean;
   onAdd: (id: string) => Promise<boolean>;
   onRemove: (id: string) => Promise<boolean>;
@@ -109,16 +107,17 @@ function CompanyRelations({
         ) : null}
       </div>
       {!disabled ? (
-        <div className="flex gap-2">
-          <ControlledSelect
-            value={selectedId}
-            onValueChange={setSelectedId}
-            placeholder="追加する会社を選択"
-            className="flex-1"
-            options={options.companies
-              .filter((company) => !assigned.has(company.id))
-              .map((company) => ({ value: company.id, label: company.name }))}
-          />
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <CompanySelectField
+              label="追加する会社"
+              name="company-relation"
+              emptyLabel="選択してください"
+              value={selectedId}
+              onChange={setSelectedId}
+              excludeIds={assigned}
+            />
+          </div>
           <Button
             variant="outline"
             className="shrink-0"

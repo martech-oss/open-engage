@@ -63,7 +63,9 @@ export async function loadAutomationResourceContext(
     new MessagingRepository(database, workspace).listEmailTemplates(false),
     new SignupFormRepository(database, workspace).listSignupForms(),
     new SegmentQueryRepository(database, workspace).listSegments(),
-    new ContactResourceQueryRepository(database, workspace).getContactOptionRows(),
+    new ContactResourceQueryRepository(database, workspace).getContactOptionRows({
+      includeCompanies: false,
+    }),
     new WorkspaceSettingsRepository(database, workspace).listWebhookEndpoints(),
     new ConsentRepository(database, workspace).listTopics(),
     new WorkspaceSettingsRepository(database, workspace).getWorkspace(),

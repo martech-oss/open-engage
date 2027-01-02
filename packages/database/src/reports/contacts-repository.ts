@@ -25,20 +25,27 @@ export class ContactsReportsRepository extends ReportsBatchRepository {
         WHERE ${contacts.workspaceId} = ${workspaceId}
       `,
       sql`
-        WITH ${reportDays}, contact_changes AS (
+        WITH ${reportDays}, archived_contacts AS MATERIALIZED (
+          -- archived_at has no index: scan once instead of once per day.
+          SELECT ${contacts.archivedAt} AS archived_at
+          FROM ${contacts}
+          WHERE ${contacts.workspaceId} = ${workspaceId}
+            AND ${contacts.archivedAt} >= ${range.fromTimestamp}
+            AND ${contacts.archivedAt} < ${range.toExclusiveTimestamp}
+        ), contact_changes AS (
           SELECT report_days.day AS day, 1 AS added, 0 AS archived
           FROM report_days
-          JOIN ${contacts}
+          -- CROSS JOIN fixes the order: one index range per day.
+          CROSS JOIN ${contacts}
             ON ${contacts.createdAt} >= report_days.from_timestamp
               AND ${contacts.createdAt} < report_days.to_exclusive_timestamp
           WHERE ${contacts.workspaceId} = ${workspaceId}
           UNION ALL
           SELECT report_days.day AS day, 0 AS added, 1 AS archived
           FROM report_days
-          JOIN ${contacts}
-            ON ${contacts.archivedAt} >= report_days.from_timestamp
-              AND ${contacts.archivedAt} < report_days.to_exclusive_timestamp
-          WHERE ${contacts.workspaceId} = ${workspaceId}
+          JOIN archived_contacts
+            ON archived_contacts.archived_at >= report_days.from_timestamp
+              AND archived_contacts.archived_at < report_days.to_exclusive_timestamp
         )
         SELECT day, SUM(added) AS added, SUM(archived) AS archived
         FROM contact_changes

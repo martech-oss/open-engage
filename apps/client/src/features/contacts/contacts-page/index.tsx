@@ -46,6 +46,7 @@ export function ContactsPage({ initialSearch }: { initialSearch: ContactSearch }
         <ContactsToolbar
           filters={controller.filters}
           options={controller.options}
+          selectedCompany={controller.selectedCompany}
           total={controller.total}
           advancedOpen={controller.advancedOpen}
           onToggleAdvanced={controller.toggleAdvanced}

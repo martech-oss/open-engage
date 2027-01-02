@@ -90,10 +90,33 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
             fields.flatMap((field) => [...(referenced.get(field) ?? [])]),
           )}))`
         : undefined;
+    const workspaceId = this.context.workspaceId;
     // Only custom events are told apart by resource; one row per type is enough for the rest.
-    const eventResourceId = sql<
-      string | null
-    >`CASE WHEN ${contactEvents.type} IN ('custom_event', 'webhook_event') THEN ${contactEvents.resourceId} END`;
+    // Types are read by hopping through the (workspace_id, type, occurred_at) index, because
+    // grouping the whole event history is far too slow for a picker.
+    const observedEvents = sql`(
+      WITH RECURSIVE types(type) AS (
+        SELECT MIN(type) FROM ${contactEvents} WHERE workspace_id = ${workspaceId}
+        UNION ALL
+        SELECT (SELECT MIN(next.type) FROM ${contactEvents} next
+                WHERE next.workspace_id = ${workspaceId} AND next.type > types.type)
+        FROM types WHERE types.type IS NOT NULL
+      ), observed(type, resource_id, last_at) AS (
+        SELECT types.type, NULL,
+          (SELECT MAX(latest.occurred_at) FROM ${contactEvents} latest
+           WHERE latest.workspace_id = ${workspaceId} AND latest.type = types.type)
+        FROM types
+        WHERE types.type IS NOT NULL AND types.type NOT IN ('custom_event', 'webhook_event')
+        UNION ALL
+        SELECT type, resource_id, MAX(occurred_at) FROM ${contactEvents}
+        WHERE workspace_id = ${workspaceId} AND type IN ('custom_event', 'webhook_event')
+        GROUP BY type, resource_id
+      )
+      SELECT type, resource_id AS resourceId FROM observed
+      WHERE ${or(only(["event"], sql`type`), only(["event"], sql`resource_id`)) ?? sql`TRUE`}
+      ORDER BY last_at DESC
+      LIMIT 1000
+    )`;
     const [
       tagRows,
       staticSegmentRows,
@@ -147,17 +170,11 @@ export class SegmentCatalogRepository extends WorkspaceRepository {
         .orderBy(asc(subscriptionTopics.name))
         .limit(1_000),
       orm
-        .select({ type: contactEvents.type, resourceId: eventResourceId })
-        .from(contactEvents)
-        .where(
-          and(
-            this.inWorkspace(contactEvents),
-            or(only(["event"], contactEvents.type), only(["event"], eventResourceId)),
-          ),
-        )
-        .groupBy(contactEvents.type, eventResourceId)
-        .orderBy(desc(sql`MAX(${contactEvents.occurredAt})`))
-        .limit(1_000),
+        .select({
+          type: sql<string>`observed_event.type`,
+          resourceId: sql<string | null>`observed_event.resourceId`,
+        })
+        .from(sql`${observedEvents} observed_event`),
       orm
         .select({
           id: customFieldDefinitions.id,

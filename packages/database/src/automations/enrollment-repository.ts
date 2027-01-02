@@ -144,7 +144,8 @@ export class AutomationEnrollmentRepository extends WorkspaceRepository {
           this.inWorkspace(automationEnrollments),
           eq(automationEnrollments.automationId, input.automationId),
           eq(automationEnrollments.contactId, input.contactId),
-          isNull(automationEnrollments.parentJobId),
+          // Unary plus: the parent-job index would match every root enrollment.
+          sql`+${automationEnrollments.parentJobId} IS NULL`,
           ...(reentry === "cooldown" ? [sql`${automationEnrollments.enteredAt} > ${cutoff}`] : []),
         ),
       );

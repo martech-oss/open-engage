@@ -33,6 +33,8 @@ export const contactResourcesContract = {
   options: oc
     .meta(openapi({ method: "GET", path: "/contacts/options" }))
     .errors(workspaceErrors)
+    // Companies are unbounded; a screen that does not need them should say so.
+    .input(z.object({ includeCompanies: z.boolean().optional() }).optional())
     .output(contactOptionsSchema),
   profile: oc
     .meta(openapi({ method: "GET", path: "/contacts/{contactId}/profile" }))

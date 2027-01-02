@@ -10,6 +10,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useWorkspaceFormatters } from "@/lib/workspace-time";
 import type { ContactSummary } from "@openengage/core/contacts";
 
+import { useSelectedCompany } from "../company-picker";
 import {
   buildContactExportFilter,
   bulkUpdateContacts,
@@ -53,6 +54,7 @@ export function useContactsPageController(initialSearch: ContactSearch) {
   const total = contactsQuery.data?.total ?? 0;
   const nextCursor = contactsQuery.data?.nextCursor;
   const filters = useContactFilters(initialSearch);
+  const selectedCompany = useSelectedCompany(filters.companyId);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const { selected, setSelected, bulkAction, setBulkAction, bulkResourceId, setBulkResourceId } =
     useKeyedContactSelection(paginationKey);
@@ -199,7 +201,7 @@ export function useContactsPageController(initialSearch: ContactSearch) {
     });
   }
 
-  const segmentFilter = selectedSegmentFilter(filters, options);
+  const segmentFilter = selectedSegmentFilter(filters, options, selectedCompany);
   const columns = contactColumns({
     canArchive,
     contacts,
@@ -232,6 +234,7 @@ export function useContactsPageController(initialSearch: ContactSearch) {
   return {
     contacts,
     options,
+    selectedCompany,
     total,
     loading: contactsQuery.isFetching,
     filters,

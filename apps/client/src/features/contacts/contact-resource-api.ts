@@ -9,6 +9,7 @@ export interface ContactResources {
 
 export function contactResourcesQueryOptions() {
   return orpcQuery.contacts.options.queryOptions({
+    input: { includeCompanies: false },
     select: (options): ContactResources => ({ tags: options.tags }),
   });
 }

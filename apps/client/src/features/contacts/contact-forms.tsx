@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 import { FormInput, FormNativeSelect } from "@/components/app-ui";
 import { FormDialog } from "@/components/app-ui/dialogs";
@@ -10,6 +10,8 @@ import { createDynamicSegment, invalidateSegmentsList } from "@/features/segment
 import { useFormSubmission } from "@/hooks/use-form-submission";
 import { getFormString, optionalString } from "@/lib/form-data";
 import { type SegmentFilter } from "@openengage/core/segments";
+
+import { CompanySelectField } from "./company-picker";
 
 export function ContactCreateForm({
   open,
@@ -69,14 +71,7 @@ export function ContactCreateForm({
         </FieldGroup>
         <FieldGroup className="grid gap-3 md:grid-cols-2">
           <FormInput label="ステージ" name="stage" defaultValue="lead" />
-          <FormNativeSelect label="会社" name="companyId">
-            <NativeSelectOption value="">指定なし</NativeSelectOption>
-            {options.companies.map((company) => (
-              <NativeSelectOption key={company.id} value={company.id}>
-                {company.name}
-              </NativeSelectOption>
-            ))}
-          </FormNativeSelect>
+          <InitialCompanyField />
           <FormNativeSelect label="タグ" name="tagId">
             <NativeSelectOption value="">指定なし</NativeSelectOption>
             {options.tags.map((tag) => (
@@ -101,6 +96,19 @@ export function ContactCreateForm({
         </p>
       </FieldGroup>
     </FormDialog>
+  );
+}
+
+/** Holds its own selection, so closing the dialog discards it with the other fields. */
+function InitialCompanyField(): ReactNode {
+  const [companyId, setCompanyId] = useState("");
+  return (
+    <CompanySelectField
+      name="companyId"
+      emptyLabel="指定なし"
+      value={companyId}
+      onChange={setCompanyId}
+    />
   );
 }
 

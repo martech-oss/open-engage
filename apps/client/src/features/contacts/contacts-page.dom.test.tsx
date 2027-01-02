@@ -149,6 +149,11 @@ vi.mock("./contact-api", async (importOriginal) => {
   };
 });
 
+vi.mock("./company-picker", () => ({
+  CompanySelectField: () => null,
+  useSelectedCompany: () => undefined,
+}));
+
 vi.mock("./contact-filters", () => ({
   useContactFilters: (search: ContactSearch) => ({
     query: search.q,

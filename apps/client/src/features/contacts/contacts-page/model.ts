@@ -31,7 +31,11 @@ export function contactPaginationKey(search: ContactSearch): string {
   ]);
 }
 
-export function selectedSegmentFilter(filters: ContactFilters, options: ContactOptions) {
+export function selectedSegmentFilter(
+  filters: ContactFilters,
+  options: ContactOptions,
+  selectedCompany: { id: string; name: string } | undefined,
+) {
   return createSegmentFilter(
     {
       q: filters.query,
@@ -42,6 +46,6 @@ export function selectedSegmentFilter(filters: ContactFilters, options: ContactO
       scoreMin: filters.scoreMin,
       scoreMax: filters.scoreMax,
     },
-    options,
+    { tags: options.tags, companies: selectedCompany ? [selectedCompany] : [] },
   );
 }

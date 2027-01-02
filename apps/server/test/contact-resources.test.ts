@@ -65,6 +65,11 @@ describe("contact resources over oRPC", () => {
       title: "VP",
       isPrimary: true,
     });
+    // API clients still get companies by default; the app asks to leave them out.
+    expect((await client.contacts.options()).companies).toEqual([
+      expect.objectContaining({ id: account.id, contactCount: 1 }),
+    ]);
+    expect((await client.contacts.options({ includeCompanies: false })).companies).toEqual([]);
     await client.contacts.adjustScore({
       contactId: contact.id,
       delta: 5,

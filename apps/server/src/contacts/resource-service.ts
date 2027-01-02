@@ -36,8 +36,11 @@ export class ResourceConflictError extends Error {
 export async function getContactOptions(
   database: OpenEngageDatabase,
   workspace: WorkspaceContext,
+  options: { includeCompanies: boolean },
 ): Promise<ContactOptions> {
-  const rows = await new ContactResourceQueryRepository(database, workspace).getContactOptionRows();
+  const rows = await new ContactResourceQueryRepository(database, workspace).getContactOptionRows(
+    options,
+  );
   return {
     tags: rows.tags,
     segments: rows.segments.map((row) => ({

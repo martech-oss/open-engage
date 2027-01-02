@@ -22,7 +22,8 @@ export class CompanyRepository extends WorkspaceRepository<WorkspaceContext> {
         or(likeContains(companies.name, query), likeContains(companies.domain, query))!,
       );
     }
-    const rows = await this.database.orm
+    // Take the page first, so contacts are counted for its companies only.
+    const page = this.database.orm
       .select({
         id: companies.id,
         workspaceId: companies.workspaceId,
@@ -30,15 +31,29 @@ export class CompanyRepository extends WorkspaceRepository<WorkspaceContext> {
         domain: companies.domain,
         createdAt: companies.createdAt,
         updatedAt: companies.updatedAt,
+      })
+      .from(companies)
+      .where(and(...conditions))
+      .orderBy(desc(companies.updatedAt), desc(companies.id))
+      .limit(limit)
+      .as("page");
+    const rows = await this.database.orm
+      .select({
+        id: page.id,
+        workspaceId: page.workspaceId,
+        name: page.name,
+        domain: page.domain,
+        createdAt: page.createdAt,
+        updatedAt: page.updatedAt,
         contactCount:
           sql<number>`count(case when ${contacts.status} != 'archived' then 1 end)`.mapWith(Number),
       })
-      .from(companies)
+      .from(page)
       .leftJoin(
         companyContacts,
         and(
-          eq(companyContacts.workspaceId, companies.workspaceId),
-          eq(companyContacts.companyId, companies.id),
+          eq(companyContacts.workspaceId, page.workspaceId),
+          eq(companyContacts.companyId, page.id),
         ),
       )
       .leftJoin(
@@ -48,10 +63,8 @@ export class CompanyRepository extends WorkspaceRepository<WorkspaceContext> {
           eq(contacts.id, companyContacts.contactId),
         ),
       )
-      .where(and(...conditions))
-      .groupBy(companies.id)
-      .orderBy(desc(companies.updatedAt), desc(companies.id))
-      .limit(limit);
+      .groupBy(page.id)
+      .orderBy(desc(page.updatedAt), desc(page.id));
     return rows.map((row) => ({
       ...row,
       contactCount: Number(row.contactCount),
