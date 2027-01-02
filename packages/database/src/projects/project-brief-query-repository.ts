@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import {
   approvedMarketingBriefContextSchema,
@@ -18,6 +18,7 @@ import type { WorkspaceContext } from "@openengage/core/shared";
 
 import { member, user } from "../auth/schema";
 import { auditLogs } from "../platform/schema";
+import { inList } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { decodeBriefDefinition } from "./project-brief-persistence";
 import { ProjectResourceQueryRepository } from "./project-resource-query-repository";
@@ -309,7 +310,7 @@ export class ProjectBriefQueryRepository extends WorkspaceRepository<WorkspaceCo
     const rows = await this.database.orm
       .select({ id: user.id, name: user.name })
       .from(user)
-      .where(sql`${user.id} IN (SELECT value FROM json_each(${JSON.stringify(unique)}))`);
+      .where(inList(user.id, unique));
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 }

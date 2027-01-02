@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import {
   emailDocumentV2Schema,
@@ -10,7 +10,7 @@ import {
   type MessageVariable,
 } from "@openengage/core/messaging";
 
-import { changedExactlyOne, nowIso } from "../shared/database-utils";
+import { changedExactlyOne, inList, nowIso } from "../shared/database-utils";
 import { defineJsonCodec } from "../shared/json-codec";
 import { UNPAGINATED_LIST_LIMIT } from "../shared/pagination";
 import { WorkspaceRepository } from "../shared/repository-base";
@@ -71,7 +71,7 @@ export class MessagingRepository extends WorkspaceRepository {
     const rows = await this.database.orm
       .select(emailTemplateSelection)
       .from(emailTemplates)
-      .where(and(this.inWorkspace(emailTemplates), inArray(emailTemplates.id, ids)));
+      .where(and(this.inWorkspace(emailTemplates), inList(emailTemplates.id, ids)));
     return rows.map(toEmailTemplate);
   }
 

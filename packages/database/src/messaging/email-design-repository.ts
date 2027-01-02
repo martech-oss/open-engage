@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lte, or } from "drizzle-orm";
 
 import {
   emailBrandProfileSchema,
@@ -8,7 +8,7 @@ import {
 
 import { assets } from "../assets/schema";
 import { organization } from "../auth/schema";
-import { nowIso } from "../shared/database-utils";
+import { inList, nowIso } from "../shared/database-utils";
 import { DatabaseRepository, WorkspaceRepository } from "../shared/repository-base";
 import { emailBrandProfiles, generatedEmailImages } from "./schema";
 
@@ -90,7 +90,7 @@ export class EmailDesignRepository extends WorkspaceRepository {
       .where(
         and(
           eq(assets.workspaceId, this.context.workspaceId),
-          inArray(assets.id, assetIds),
+          inList(assets.id, assetIds),
           eq(assets.kind, "image"),
           eq(assets.visibility, "public"),
           isNull(assets.archivedAt),
@@ -165,7 +165,7 @@ export class GeneratedEmailImageRepository extends DatabaseRepository {
         .where(
           and(
             eq(assets.workspaceId, workspaceId),
-            inArray(assets.id, assetIds),
+            inList(assets.id, assetIds),
             isNull(assets.archivedAt),
           ),
         ),
@@ -175,7 +175,7 @@ export class GeneratedEmailImageRepository extends DatabaseRepository {
         .where(
           and(
             eq(generatedEmailImages.workspaceId, workspaceId),
-            inArray(generatedEmailImages.assetId, assetIds),
+            inList(generatedEmailImages.assetId, assetIds),
             isNull(generatedEmailImages.claimedAt),
           ),
         ),
@@ -195,7 +195,7 @@ export class GeneratedEmailImageRepository extends DatabaseRepository {
       .where(
         and(
           eq(generatedEmailImages.workspaceId, workspaceId),
-          inArray(generatedEmailImages.assetId, assetIds),
+          inList(generatedEmailImages.assetId, assetIds),
           isNull(generatedEmailImages.claimedAt),
           gt(generatedEmailImages.expiresAt, now),
           eq(assets.kind, "image"),
@@ -223,6 +223,6 @@ export class GeneratedEmailImageRepository extends DatabaseRepository {
 
   public async deleteExpiredRows(assetIds: string[]): Promise<void> {
     if (assetIds.length === 0) return;
-    await this.database.orm.delete(assets).where(inArray(assets.id, assetIds));
+    await this.database.orm.delete(assets).where(inList(assets.id, assetIds));
   }
 }

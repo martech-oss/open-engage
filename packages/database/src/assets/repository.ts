@@ -1,7 +1,7 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
 
 import { organization } from "../auth/schema";
-import { changedExactlyOne, likeContains, nowIso } from "../shared/database-utils";
+import { changedExactlyOne, inList, likeContains, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { assets } from "./schema";
 
@@ -127,7 +127,7 @@ export class AssetRepository extends WorkspaceRepository {
     return this.database.orm
       .select(assetColumns)
       .from(assets)
-      .where(and(this.inWorkspace(assets), inArray(assets.id, assetIds)));
+      .where(and(this.inWorkspace(assets), inList(assets.id, assetIds)));
   }
 
   public async insert(row: AssetRow): Promise<void> {

@@ -1,6 +1,6 @@
-import { and, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, ne, sql, type SQL } from "drizzle-orm";
 
-import { nowIso } from "../shared/database-utils";
+import { inList, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts, contactTags, tags } from "./schema";
 
@@ -52,7 +52,7 @@ export class ContactTagRepository extends WorkspaceRepository {
   }
 
   public bulkAddContactTag(contactIds: string[], tagId: string): Promise<number> {
-    return this.insertTagMemberships(inArray(contacts.id, contactIds), tagId);
+    return this.insertTagMemberships(inList(contacts.id, contactIds), tagId);
   }
 
   public async removeContactTag(contactId: string, tagId: string): Promise<boolean> {
@@ -60,7 +60,7 @@ export class ContactTagRepository extends WorkspaceRepository {
   }
 
   public bulkRemoveContactTag(contactIds: string[], tagId: string): Promise<number> {
-    return this.deleteTagMemberships(inArray(contactTags.contactId, contactIds), tagId);
+    return this.deleteTagMemberships(inList(contactTags.contactId, contactIds), tagId);
   }
 
   /**

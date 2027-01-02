@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
 import { PROJECT_RESOURCE_TYPES, type ProjectResourceType } from "@openengage/core/projects";
 
@@ -6,6 +6,7 @@ import { automations } from "../../automations/schema";
 import type { OpenEngageDatabase } from "../../client";
 import { emailTemplates } from "../../messaging/schema";
 import { segments } from "../../segments/schema";
+import { inList } from "../../shared/database-utils";
 import { customRedirects, forms, landingPages } from "../../web/schema";
 
 export interface ResolvedProjectResource {
@@ -57,7 +58,7 @@ export function createProjectResourceResolverRegistry(
         const rows = await orm
           .select({ id: automations.id, name: automations.name, status: automations.status })
           .from(automations)
-          .where(and(eq(automations.workspaceId, workspaceId), inJsonIds(automations.id, ids)));
+          .where(and(eq(automations.workspaceId, workspaceId), inList(automations.id, ids)));
         return rows.map((row) => ({
           type: "automation" as const,
           id: row.id,
@@ -100,9 +101,7 @@ export function createProjectResourceResolverRegistry(
             publishedAt: emailTemplates.publishedAt,
           })
           .from(emailTemplates)
-          .where(
-            and(eq(emailTemplates.workspaceId, workspaceId), inJsonIds(emailTemplates.id, ids)),
-          );
+          .where(and(eq(emailTemplates.workspaceId, workspaceId), inList(emailTemplates.id, ids)));
         return rows.map((row) => ({
           type: "email_sequence" as const,
           id: row.id,
@@ -131,7 +130,7 @@ export function createProjectResourceResolverRegistry(
         const rows = await orm
           .select({ id: segments.id, name: segments.name, status: segments.evaluationStatus })
           .from(segments)
-          .where(and(eq(segments.workspaceId, workspaceId), inJsonIds(segments.id, ids)));
+          .where(and(eq(segments.workspaceId, workspaceId), inList(segments.id, ids)));
         return rows.map((row) => ({
           type: "segment" as const,
           id: row.id,
@@ -160,7 +159,7 @@ export function createProjectResourceResolverRegistry(
         const rows = await orm
           .select({ id: forms.id, name: forms.name, status: forms.status })
           .from(forms)
-          .where(and(eq(forms.workspaceId, workspaceId), inJsonIds(forms.id, ids)));
+          .where(and(eq(forms.workspaceId, workspaceId), inList(forms.id, ids)));
         return rows.map((row) => ({
           type: "form" as const,
           id: row.id,
@@ -198,7 +197,7 @@ export function createProjectResourceResolverRegistry(
         const rows = await orm
           .select({ id: landingPages.id, name: landingPages.name, status: landingPages.status })
           .from(landingPages)
-          .where(and(eq(landingPages.workspaceId, workspaceId), inJsonIds(landingPages.id, ids)));
+          .where(and(eq(landingPages.workspaceId, workspaceId), inList(landingPages.id, ids)));
         return rows.map((row) => ({
           type: "landing_page" as const,
           id: row.id,
@@ -241,7 +240,7 @@ export function createProjectResourceResolverRegistry(
           })
           .from(customRedirects)
           .where(
-            and(eq(customRedirects.workspaceId, workspaceId), inJsonIds(customRedirects.id, ids)),
+            and(eq(customRedirects.workspaceId, workspaceId), inList(customRedirects.id, ids)),
           );
         return rows.map((row) => ({
           type: "redirect" as const,
@@ -275,9 +274,4 @@ export async function resolveProjectResources(
 
 export function projectResourceKey(type: string, id: string): string {
   return `${type}:${id}`;
-}
-
-/** D1 caps bound parameters at 100; JSON1 keeps each resource-type lookup to one bind. */
-function inJsonIds(column: SQLWrapper, ids: string[]): SQL {
-  return sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 }

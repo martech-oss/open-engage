@@ -1,7 +1,7 @@
-import { and, eq, exists, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { changedExactlyOne, runBatch } from "../shared/database-utils";
+import { changedExactlyOne, inList, runBatch } from "../shared/database-utils";
 import { DatabaseRepository } from "../shared/repository-base";
 import { uuidv7 } from "../shared/uuid";
 import type { ContactImportRow } from "./data-job-repository";
@@ -118,7 +118,7 @@ export class ContactImportPartExecutionRepository extends DatabaseRepository {
               SELECT ${contacts.id} AS id
               FROM ${contacts}
               WHERE ${contacts.workspaceId} = ${input.workspaceId}
-                AND ${inArray(contacts.id, candidateIds)}
+                AND ${inList(contacts.id, candidateIds)}
               ORDER BY ${contacts.id}
             )
           )`;

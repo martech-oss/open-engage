@@ -3,7 +3,7 @@ import { and, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { membershipEventStatements } from "../segments/membership-event-statements";
 import { segmentMemberships, segments } from "../segments/schema";
 import { memberCountExpression } from "../segments/support";
-import { nowIso } from "../shared/database-utils";
+import { inList, nowIso } from "../shared/database-utils";
 import { WorkspaceRepository } from "../shared/repository-base";
 import { contacts } from "./schema";
 
@@ -24,7 +24,7 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
       segmentId,
       now,
       candidates: sql`SELECT m.id, 'segment_joined' AS type FROM (${this.newMembers(
-        inArray(contacts.id, contactIds),
+        inList(contacts.id, contactIds),
         segmentId,
       )}) m`,
     });
@@ -52,7 +52,7 @@ export class ContactSegmentMembershipRepository extends WorkspaceRepository {
 
   public bulkRemoveContactSegment(contactIds: string[], segmentId: string): Promise<number> {
     return this.deleteSegmentMemberships(
-      inArray(segmentMemberships.contactId, contactIds),
+      inList(segmentMemberships.contactId, contactIds),
       segmentId,
     );
   }
